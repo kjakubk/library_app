@@ -14,11 +14,12 @@ from django.utils import timezone
 
 from .models import (
     Account, Category, Transaction, MonthlyBudget,
-    RecurringPayment, PlannedExpense
+    RecurringPayment, PlannedExpense, PlannedIncome
 )
 from .forms import (
     TransactionForm, AccountForm, CategoryForm,
-    MonthlyBudgetForm, RecurringPaymentForm, PlannedExpenseForm
+    MonthlyBudgetForm, RecurringPaymentForm, PlannedExpenseForm,
+    PlannedIncomeForm
 )
 
 
@@ -45,193 +46,140 @@ def budget_dashboard(request):
 
     selected_date = date(current_year, current_month, 1)
 
-    # Filtr właściciela konta (Profil: all, personal, business, partner, joint)
-    selected_owner = request.GET.get('owner', 'all')
-    selected_account_id = request.GET.get('account')
+    # 1. Nawigacja miesięcy: Poprzedni, Następny oraz 6 najbliższych miesięcy
+    if current_month == 1:
+        prev_year = current_year - 1
+        prev_month = 12
+    else:
+        prev_year = current_year
+        prev_month = current_month - 1
+
+    if current_month == 12:
+        next_year = current_year + 1
+        next_month = 1
+    else:
+        next_year = current_year
+        next_month = current_month + 1
+
+    # Szybkie skróty do miesięcy (np. od bieżącego do +5 miesięcy)
+    month_tabs = []
+    for i in range(-1, 6):
+        tot_m = today.year * 12 + (today.month - 1) + i
+        y = tot_m // 12
+        m = (tot_m % 12) + 1
+        m_name = dict(POLISH_MONTHS).get(m, '')
+        month_tabs.append({
+            'year': y,
+            'month': m,
+            'name': m_name,
+            'short_name': m_name[:3],
+            'is_selected': (y == current_year and m == current_month),
+            'is_current': (y == today.year and m == today.month),
+        })
 
     ensure_default_accounts()
     all_active_accounts = Account.objects.filter(is_active=True)
+    total_wealth = sum(a.current_balance for a in all_active_accounts)
 
-    # 1. Podsumowanie per profil/właściciel konta
-    owner_profiles = [
-        ('all', '🌐 Wszystkie łącznie', '#0284c7', 'bi-globe2'),
-        ('personal', '👤 Moje prywatne', '#0284c7', 'bi-person'),
-        ('business', '💼 Moje firmowe (B2B)', '#8b5cf6', 'bi-briefcase'),
-        ('partner', '👩‍🦰 Konto partnerki', '#ec4899', 'bi-person-heart'),
-        ('joint', '👥 Wspólne domowe', '#10b981', 'bi-piggy-bank'),
-    ]
+    # 2. PLANOWANE PENSJE & PRZYCHODY (W wybranym miesiącu)
+    planned_incomes = PlannedIncome.objects.filter(year=current_year, month=current_month).select_related('target_account')
+    total_planned_income = sum(pi.amount for pi in planned_incomes)
+    received_planned_income = sum(pi.amount for pi in planned_incomes if pi.is_received)
 
-    owner_breakdown = []
-    for code, label, color, icon in [
-        ('personal', 'Moje prywatne', '#0284c7', 'bi-person'),
-        ('business', 'Moje firmowe (B2B)', '#8b5cf6', 'bi-briefcase'),
-        ('partner', 'Konto partnerki', '#ec4899', 'bi-person-heart'),
-    ]:
-        owner_accs = all_active_accounts.filter(owner=code)
-        if owner_accs.exists():
-            w = sum(a.current_balance for a in owner_accs)
-            inc = Transaction.objects.filter(account__in=owner_accs, transaction_type='income', date__year=current_year, date__month=current_month).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-            exp = Transaction.objects.filter(account__in=owner_accs, transaction_type='expense', date__year=current_year, date__month=current_month).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-            owner_breakdown.append({
-                'code': code,
-                'label': label,
-                'color': color,
-                'icon': icon,
-                'wealth': w,
-                'income': inc,
-                'expense': exp,
-                'balance': inc - exp,
-                'accounts_count': owner_accs.count()
-            })
-
-    # Filtrowanie kont według wybranego profilu/konta
-    filtered_accounts = all_active_accounts
-    if selected_owner and selected_owner != 'all':
-        filtered_accounts = filtered_accounts.filter(owner=selected_owner)
-    if selected_account_id:
-        filtered_accounts = filtered_accounts.filter(pk=selected_account_id)
-
-    total_wealth = sum(acc.current_balance for acc in filtered_accounts)
-
-    # 2. Transakcje z wybranego miesiąca (dla wybranych kont)
-    monthly_txs = Transaction.objects.filter(
-        account__in=filtered_accounts,
+    # Rzeczywiste zaksięgowane przychody z transakcji w tym miesiącu
+    actual_incomes = Transaction.objects.filter(
+        transaction_type='income',
         date__year=current_year,
         date__month=current_month
-    )
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
-    monthly_income = monthly_txs.filter(transaction_type='income').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    monthly_expense = monthly_txs.filter(transaction_type='expense').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    monthly_balance = monthly_income - monthly_expense
+    # 3. PLANOWANE WYDATKI NA KATEGORIE (Budżet miesięczny)
+    budget_items, total_planned_expense, total_actual_spent = get_effective_budget_items(current_year, current_month)
+
+    # 4. BILANS & WSKAŹNIKI FINANSOWE
+    # Planowany bilans = Planowane pensje - Planowane wydatki na kategorie
+    planned_balance = total_planned_income - total_planned_expense
     
-    savings_rate = 0.0
-    if monthly_income > 0:
-        savings_rate = float(min(max((monthly_balance / monthly_income) * 100, Decimal('0.00')), Decimal('100.00')))
+    # Rzeczywisty bilans = Faktyczne przychody - Faktyczne wydatki
+    actual_balance = actual_incomes - total_actual_spent
+    
+    # Procent wykonania budżetu wydatków
+    execution_percentage = 0.0
+    if total_planned_expense > 0:
+        execution_percentage = min(100.0, float((total_actual_spent / total_planned_expense) * 100))
 
-    # 3. Wykres kołowy: Podział wydatków wg kategorii w wybranym miesiącu
-    category_expenses = (
-        Transaction.objects.filter(
-            account__in=filtered_accounts,
-            transaction_type='expense',
-            date__year=current_year,
-            date__month=current_month,
-            category__isnull=False
-        )
-        .values('category__name', 'category__color', 'category__icon')
-        .annotate(total=Sum('amount'))
-        .order_by('-total')
-    )
+    # Procent wpłyniętych pensji
+    income_received_percentage = 0.0
+    if total_planned_income > 0:
+        income_received_percentage = min(100.0, float((received_planned_income / total_planned_income) * 100))
 
-    cat_labels = []
-    cat_data = []
-    cat_colors = []
-    for item in category_expenses:
-        icon = item['category__icon'] or '🏷️'
-        cat_labels.append(f"{icon} {item['category__name']}")
-        cat_data.append(float(item['total']))
-        cat_colors.append(item['category__color'] or '#0284c7')
+    # 5. PLANOWANE ZAKUPY & CELE (Wishlist)
+    planned_expenses = PlannedExpense.objects.filter(status='planned').select_related('category', 'target_account')[:6]
+    total_wishlist_cost = PlannedExpense.objects.filter(status='planned').aggregate(total=Sum('estimated_amount'))['total'] or Decimal('0.00')
 
-    # 4. Wykres słupkowy: Trend 6 miesięcy wstecz
-    trend_labels = []
-    trend_incomes = []
-    trend_expenses = []
-
-    for i in range(5, -1, -1):
-        total_months = current_year * 12 + (current_month - 1) - i
-        y = total_months // 12
-        m = (total_months % 12) + 1
-        month_name = dict(POLISH_MONTHS).get(m, '')[:3]
-        trend_labels.append(f"{month_name} {y}")
-
-        inc = Transaction.objects.filter(
-            account__in=filtered_accounts,
-            transaction_type='income',
-            date__year=y,
-            date__month=m
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-
-        exp = Transaction.objects.filter(
-            account__in=filtered_accounts,
-            transaction_type='expense',
-            date__year=y,
-            date__month=m
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-
-        trend_incomes.append(float(inc))
-        trend_expenses.append(float(exp))
-
-    # 5. Limity budżetowe (z automatycznym przenoszeniem z miesiąca na miesiąc)
-    budget_items, total_budget_limit, total_budget_spent = get_effective_budget_items(current_year, current_month)
-
-    # 6. Ostatnie transakcje (dla wybranych kont)
-    recent_transactions = Transaction.objects.filter(
-        account__in=filtered_accounts
-    ).select_related('account', 'destination_account', 'category')[:8]
-
-    # 7. Płatności stałe, rachunki i zobowiązania ratalne
+    # 6. PŁATNOŚCI STAŁE & RATY
     recurring_payments = RecurringPayment.objects.filter(is_active=True).select_related('category', 'account')
     recurring_items = []
-    
     for rec in recurring_payments:
-        is_paid = rec.is_paid_in_month(current_year, current_month)
-        
-        due_date = None
-        try:
-            due_date = date(current_year, current_month, min(rec.due_day, 28))
-        except Exception:
-            pass
-
-        remaining_inst = rec.get_remaining_installments(current_year, current_month)
-        remaining_amt = rec.get_remaining_amount(current_year, current_month)
-        progress_pct = rec.get_progress_percentage(current_year, current_month)
-
         recurring_items.append({
             'obj': rec,
-            'is_paid': is_paid,
-            'due_date': due_date,
-            'remaining_installments': remaining_inst,
-            'remaining_amount': remaining_amt,
-            'progress_percentage': progress_pct,
-            'has_installments': (remaining_inst is not None),
+            'is_paid': rec.is_paid_in_month(current_year, current_month),
+            'remaining_installments': rec.get_remaining_installments(current_year, current_month),
+            'remaining_amount': rec.get_remaining_amount(current_year, current_month),
+            'progress_percentage': rec.get_progress_percentage(current_year, current_month),
         })
 
-    # 8. Planowane wydatki & Cele zakupowe (najbliższe cele)
-    planned_expenses = PlannedExpense.objects.filter(status='planned').select_related('category', 'target_account')[:5]
-    total_planned_amount = PlannedExpense.objects.filter(status='planned').aggregate(total=Sum('estimated_amount'))['total'] or Decimal('0.00')
+    # 7. OSTATNIE TRANSAKCJE W TYM MIESIĄCU
+    recent_transactions = Transaction.objects.filter(
+        date__year=current_year,
+        date__month=current_month
+    ).select_related('account', 'destination_account', 'category')[:6]
 
-    # Szybki formularz transakcji
-    quick_form = TransactionForm(initial={'date': today})
+    # Formularze
+    income_form = PlannedIncomeForm(initial={'year': current_year, 'month': current_month})
+    quick_tx_form = TransactionForm(initial={'date': today})
+    category_form = CategoryForm()
+    planned_expense_form = PlannedExpenseForm()
 
     context = {
         'current_year': current_year,
         'current_month': current_month,
         'month_name': dict(POLISH_MONTHS).get(current_month, ''),
         'polish_months': POLISH_MONTHS,
-        'years_list': [today.year - 1, today.year, today.year + 1],
-        'selected_owner': selected_owner,
-        'owner_profiles': owner_profiles,
-        'owner_breakdown': owner_breakdown,
-        'total_wealth': total_wealth,
-        'accounts': filtered_accounts,
-        'all_accounts': all_active_accounts,
-        'monthly_income': monthly_income,
-        'monthly_expense': monthly_expense,
-        'monthly_balance': monthly_balance,
-        'savings_rate': savings_rate,
-        'cat_labels_json': json.dumps(cat_labels),
-        'cat_data_json': json.dumps(cat_data),
-        'cat_colors_json': json.dumps(cat_colors),
-        'trend_labels_json': json.dumps(trend_labels),
-        'trend_incomes_json': json.dumps(trend_incomes),
-        'trend_expenses_json': json.dumps(trend_expenses),
+        'prev_year': prev_year,
+        'prev_month': prev_month,
+        'next_year': next_year,
+        'next_month': next_month,
+        'month_tabs': month_tabs,
+        
+        # Pensje / Przychody
+        'planned_incomes': planned_incomes,
+        'total_planned_income': total_planned_income,
+        'received_planned_income': received_planned_income,
+        'actual_incomes': actual_incomes,
+        'income_received_percentage': income_received_percentage,
+        'income_form': income_form,
+
+        # Kategorie / Limity
         'budget_items': budget_items,
-        'total_budget_limit': total_budget_limit,
-        'total_budget_spent': total_budget_spent,
-        'recent_transactions': recent_transactions,
-        'recurring_items': recurring_items,
+        'total_planned_expense': total_planned_expense,
+        'total_actual_spent': total_actual_spent,
+        'execution_percentage': execution_percentage,
+        'category_form': category_form,
+
+        # Bilans
+        'planned_balance': planned_balance,
+        'actual_balance': actual_balance,
+
+        # Wishlist & Inne
         'planned_expenses': planned_expenses,
-        'total_planned_amount': total_planned_amount,
-        'quick_form': quick_form,
+        'total_wishlist_cost': total_wishlist_cost,
+        'planned_expense_form': planned_expense_form,
+        'recurring_items': recurring_items,
+        'recent_transactions': recent_transactions,
+        'quick_tx_form': quick_tx_form,
+        'accounts': all_active_accounts,
+        'total_wealth': total_wealth,
     }
     return render(request, 'budget/dashboard.html', context)
 
@@ -983,4 +931,211 @@ def planned_expense_fulfill(request, pk):
 
     item.save()
     return redirect(request.POST.get('next') or 'planned_expense_list')
+
+
+# ==========================================
+# PLANOWANE PENSJE & PRZYCHODY NA MIESIĄCE
+# ==========================================
+
+@login_required
+def planned_income_list(request):
+    """Widok planowania pensji i wpływów na kolejne miesiące (harmonogram)."""
+    today = timezone.now().date()
+    current_year = int(request.GET.get('year', today.year))
+    current_month = int(request.GET.get('month', today.month))
+
+    # Pobieramy zestawienie na kolejne 6 miesięcy od wybranego
+    months_data = []
+    for i in range(6):
+        tot_m = current_year * 12 + (current_month - 1) + i
+        y = tot_m // 12
+        m = (tot_m % 12) + 1
+        m_name = dict(POLISH_MONTHS).get(m, '')
+        
+        incomes = PlannedIncome.objects.filter(year=y, month=m).select_related('target_account')
+        total_m_income = sum(item.amount for item in incomes)
+        received_m_income = sum(item.amount for item in incomes if item.is_received)
+        
+        months_data.append({
+            'year': y,
+            'month': m,
+            'name': m_name,
+            'incomes': incomes,
+            'total_income': total_m_income,
+            'received_income': received_m_income,
+            'is_current': (y == today.year and m == today.month),
+        })
+
+    form = PlannedIncomeForm(initial={'year': current_year, 'month': current_month})
+
+    context = {
+        'months_data': months_data,
+        'current_year': current_year,
+        'current_month': current_month,
+        'month_name': dict(POLISH_MONTHS).get(current_month, ''),
+        'form': form,
+        'accounts': Account.objects.filter(is_active=True),
+    }
+    return render(request, 'budget/planned_income_list.html', context)
+
+
+@login_required
+@require_POST
+def planned_income_create(request):
+    form = PlannedIncomeForm(request.POST)
+    year = request.POST.get('year', timezone.now().year)
+    month = request.POST.get('month', timezone.now().month)
+    if form.is_valid():
+        pi = form.save()
+        messages.success(request, f'Dodano planowaną pensję/wpływ: "{pi.title}" ({pi.amount:,.2f} PLN)')
+    else:
+        err_list = [f"{field}: {errs[0]}" if field != '__all__' else errs[0] for field, errs in form.errors.items()]
+        messages.error(request, f'Błąd podczas dodawania pensji: {", ".join(err_list)}')
+    
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect(f'/budzet/?year={year}&month={month}')
+
+
+@login_required
+def planned_income_edit(request, pk):
+    item = get_object_or_404(PlannedIncome, pk=pk)
+    if request.method == 'POST':
+        form = PlannedIncomeForm(request.POST, instance=item)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f'Zaktualizowano pensję: "{item.title}"')
+            next_url = request.POST.get('next')
+            if next_url:
+                return redirect(next_url)
+            return redirect(f'/budzet/?year={item.year}&month={item.month}')
+    else:
+        form = PlannedIncomeForm(instance=item)
+
+    context = {
+        'form': form,
+        'item': item,
+        'title': f'Edycja pensji: {item.title}',
+    }
+    return render(request, 'budget/planned_income_form.html', context)
+
+
+@login_required
+@require_POST
+def planned_income_delete(request, pk):
+    item = get_object_or_404(PlannedIncome, pk=pk)
+    title = item.title
+    y, m = item.year, item.month
+    item.delete()
+    messages.info(request, f'Usunięto planowaną pensję: "{title}"')
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect(f'/budzet/?year={y}&month={m}')
+
+
+@login_required
+@require_POST
+def planned_income_toggle_received(request, pk):
+    item = get_object_or_404(PlannedIncome, pk=pk)
+    today = timezone.now().date()
+    item.is_received = not item.is_received
+    item.received_date = today if item.is_received else None
+    item.save()
+
+    status_str = "wpłynęła na konto" if item.is_received else "oznaczona jako oczekująca"
+    messages.success(request, f'Pensja "{item.title}" została {status_str}.')
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect(f'/budzet/?year={item.year}&month={item.month}')
+
+
+# ==========================================
+# ZBIORCZY ZAPIS I KOPIOWANIE BUDŻETU
+# ==========================================
+
+@login_required
+@require_POST
+def budget_bulk_save(request):
+    year = int(request.POST.get('year', timezone.now().year))
+    month = int(request.POST.get('month', timezone.now().month))
+    apply_defaults = request.POST.get('apply_to_all_future') in ('on', '1', 'true')
+
+    categories = Category.objects.filter(category_type='expense')
+    updated_count = 0
+
+    for cat in categories:
+        field_name = f'limit_{cat.id}'
+        val_str = request.POST.get(field_name)
+        if val_str is not None and val_str.strip() != '':
+            try:
+                amount = Decimal(val_str.replace(' ', '').replace(',', '.'))
+                if amount < 0:
+                    amount = Decimal('0.00')
+                MonthlyBudget.objects.update_or_create(
+                    category=cat,
+                    year=year,
+                    month=month,
+                    defaults={'amount_limit': amount}
+                )
+                if apply_defaults:
+                    cat.default_budget_limit = amount
+                    cat.save()
+                updated_count += 1
+            except Exception:
+                pass
+
+    month_name = dict(POLISH_MONTHS).get(month, '')
+    suffix = " oraz zapisano jako stałe limity na przyszłość" if apply_defaults else ""
+    messages.success(request, f'Zapisano plan budżetu dla: {month_name} {year}{suffix} ({updated_count} kategorii).')
+    return redirect(f'/budzet/?year={year}&month={month}')
+
+
+@login_required
+@require_POST
+def budget_copy_previous_month(request):
+    year = int(request.POST.get('year', timezone.now().year))
+    month = int(request.POST.get('month', timezone.now().month))
+
+    if month == 1:
+        prev_year = year - 1
+        prev_month = 12
+    else:
+        prev_year = year
+        prev_month = month - 1
+
+    # 1. Kopiuj pensje
+    prev_incomes = PlannedIncome.objects.filter(year=prev_year, month=prev_month)
+    inc_copied = 0
+    for pi in prev_incomes:
+        if not PlannedIncome.objects.filter(year=year, month=month, title=pi.title, person=pi.person).exists():
+            PlannedIncome.objects.create(
+                title=pi.title,
+                person=pi.person,
+                amount=pi.amount,
+                year=year,
+                month=month,
+                target_account=pi.target_account,
+                notes=pi.notes
+            )
+            inc_copied += 1
+
+    # 2. Kopiuj limity kategorii
+    prev_budgets = MonthlyBudget.objects.filter(year=prev_year, month=prev_month)
+    bud_copied = 0
+    for pb in prev_budgets:
+        MonthlyBudget.objects.update_or_create(
+            category=pb.category,
+            year=year,
+            month=month,
+            defaults={'amount_limit': pb.amount_limit}
+        )
+        bud_copied += 1
+
+    prev_month_name = dict(POLISH_MONTHS).get(prev_month, '')
+    messages.success(request, f'Pomyślnie skopiowano plan z {prev_month_name} {prev_year} (Pensje: {inc_copied}, Limity kategorii: {bud_copied}).')
+    return redirect(f'/budzet/?year={year}&month={month}')
+
 

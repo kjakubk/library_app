@@ -31,7 +31,18 @@ urlpatterns = [
     path('platnosci-stale/<int:pk>/oplac/', views.recurring_payment_toggle_paid, name='recurring_payment_toggle_paid'),
     path('platnosci-stale/<int:pk>/usun/', views.recurring_payment_delete, name='recurring_payment_delete'),
 
-    # Planowane wydatki & Cele zakupowe
+    # Planowane pensje & Przychody
+    path('pensje/', views.planned_income_list, name='planned_income_list'),
+    path('pensje/dodaj/', views.planned_income_create, name='planned_income_create'),
+    path('pensje/<int:pk>/edytuj/', views.planned_income_edit, name='planned_income_edit'),
+    path('pensje/<int:pk>/usun/', views.planned_income_delete, name='planned_income_delete'),
+    path('pensje/<int:pk>/wplyw/', views.planned_income_toggle_received, name='planned_income_toggle_received'),
+
+    # Zbiorcze zapisywanie i kopiowanie budżetu
+    path('budzet/zapisz-zbiorczo/', views.budget_bulk_save, name='budget_bulk_save'),
+    path('budzet/kopiuj-poprzedni/', views.budget_copy_previous_month, name='budget_copy_previous_month'),
+
+    # Planowane wydatki & Cele zakupowe (Wishlist)
     path('planowane/', views.planned_expense_list, name='planned_expense_list'),
     path('planowane/dodaj/', views.planned_expense_create, name='planned_expense_create'),
     path('planowane/<int:pk>/edytuj/', views.planned_expense_edit, name='planned_expense_edit'),

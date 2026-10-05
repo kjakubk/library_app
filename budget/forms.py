@@ -1,5 +1,5 @@
 from django import forms
-from .models import Transaction, Account, Category, MonthlyBudget, RecurringPayment, PlannedExpense
+from .models import Transaction, Account, Category, MonthlyBudget, RecurringPayment, PlannedExpense, PlannedIncome
 from decimal import Decimal
 
 
@@ -285,5 +285,36 @@ class PlannedExpenseForm(forms.ModelForm):
     def clean_saved_amount(self):
         val = self.cleaned_data.get('saved_amount')
         return val if val is not None else Decimal('0.00')
+
+
+class PlannedIncomeForm(forms.ModelForm):
+    class Meta:
+        model = PlannedIncome
+        fields = [
+            'title',
+            'person',
+            'amount',
+            'year',
+            'month',
+            'target_account',
+            'is_received',
+            'notes',
+        ]
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control rounded-3 shadow-none', 'placeholder': 'np. Pensja Jakub, Pensja Partnerki, Premia B2B...'}),
+            'person': forms.Select(attrs={'class': 'form-select rounded-3 shadow-none'}),
+            'amount': forms.NumberInput(attrs={'class': 'form-control rounded-3 shadow-none', 'step': '0.01', 'placeholder': 'np. 8000.00'}),
+            'year': forms.NumberInput(attrs={'class': 'form-control rounded-3 shadow-none'}),
+            'month': forms.Select(choices=[(i, f"{i:02d}") for i in range(1, 13)], attrs={'class': 'form-select rounded-3 shadow-none'}),
+            'target_account': forms.Select(attrs={'class': 'form-select rounded-3 shadow-none'}),
+            'is_received': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'notes': forms.TextInput(attrs={'class': 'form-control rounded-3 shadow-none', 'placeholder': 'Opcjonalne uwagi...'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['target_account'].queryset = Account.objects.filter(is_active=True)
+        self.fields['target_account'].required = False
+
 
 

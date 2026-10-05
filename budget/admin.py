@@ -1,5 +1,8 @@
 from django.contrib import admin
-from .models import Account, Category, Transaction, MonthlyBudget, RecurringPayment, PlannedExpense
+from .models import (
+    Account, Category, Transaction, MonthlyBudget,
+    RecurringPayment, PlannedExpense, PlannedIncome
+)
 
 
 @admin.register(Account)
@@ -43,4 +46,12 @@ class PlannedExpenseAdmin(admin.ModelAdmin):
     list_display = ('title', 'estimated_amount', 'category', 'priority', 'status', 'target_date', 'saved_amount', 'created_at')
     list_filter = ('status', 'priority', 'category')
     search_fields = ('title', 'notes', 'url')
+
+
+@admin.register(PlannedIncome)
+class PlannedIncomeAdmin(admin.ModelAdmin):
+    list_display = ('title', 'person', 'amount', 'year', 'month', 'is_received', 'created_at')
+    list_filter = ('year', 'month', 'person', 'is_received')
+    search_fields = ('title', 'notes')
+
 

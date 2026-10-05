@@ -340,3 +340,32 @@ class PlannedExpense(models.Model):
     def is_purchased(self):
         return self.status == 'purchased'
 
+
+class PlannedIncome(models.Model):
+    PERSON_CHOICES = [
+        ('jakub', '👤 Jakub (Pensja)'),
+        ('partner', '👩‍🦰 Partnerka (Pensja)'),
+        ('business', '💼 Działalność / B2B'),
+        ('other', '➕ Inne przychody / Premia'),
+    ]
+
+    title = models.CharField(max_length=150, verbose_name="Tytuł / Źródło (np. Pensja Jakub, Premia kwartalna)")
+    person = models.CharField(max_length=20, choices=PERSON_CHOICES, default='jakub', verbose_name="Kto / Źródło")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Planowana kwota pensji (PLN)")
+    year = models.IntegerField(verbose_name="Rok")
+    month = models.IntegerField(verbose_name="Miesiąc (1-12)")
+    target_account = models.ForeignKey(Account, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Konto docelowe")
+    is_received = models.BooleanField(default=False, verbose_name="Wpłynęła na konto")
+    received_date = models.DateField(null=True, blank=True, verbose_name="Data wpływu")
+    notes = models.TextField(blank=True, null=True, verbose_name="Notatki")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Planowana pensja / Przychód"
+        verbose_name_plural = "Planowane pensje i Przychody"
+        ordering = ['year', 'month', 'person', 'title']
+
+    def __str__(self):
+        return f"{self.title} ({self.amount:,.2f} PLN) - {self.month:02d}/{self.year}"
+
+
