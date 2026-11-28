@@ -3,6 +3,7 @@ from . import views
 from .views_search import global_search, book_isbn_diagnostics
 from . import views_export, views_loans
 
+
 urlpatterns = [
     # ==========================================
     # 1. PORCELANA
