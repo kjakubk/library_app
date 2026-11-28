@@ -199,11 +199,13 @@ whitelist_env = os.getenv('AUTH_WHITELIST', 'jakub,admin,postgres')
 AUTH_WHITELIST = [item.strip().lower() for item in whitelist_env.split(',') if item.strip()]
 
 # Bezpieczeństwo produkcyjne (aktywne tylko przy DEBUG=False)
+# USE_HTTPS=False wyłącza przekierowanie na HTTPS i bezpieczne ciasteczka (np. gdy strona działa po HTTP w sieci lokalnej)
+USE_HTTPS = os.getenv('USE_HTTPS', 'True').lower() in ('true', '1', 't')
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 't')
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = USE_HTTPS and os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 't')
+    SESSION_COOKIE_SECURE = USE_HTTPS
+    CSRF_COOKIE_SECURE = USE_HTTPS
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'same-origin'
     SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
