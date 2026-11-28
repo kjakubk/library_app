@@ -502,22 +502,29 @@ def looks_like_placeholder(img):
     return std < 12 or (near_white > 0.82 and mean > 215)
 
 
-def check_cover(url):
-    """Pobiera obraz i zwraca (szerokość, wysokość) jeśli to sensowna okładka, inaczej None."""
+def explain_cover(url):
+    """Sprawdza okładkę i zwraca (rozmiar lub None, powód odrzucenia)."""
     if not is_safe_external_url(url):
-        return None
+        return None, 'adres niedozwolony lub nie rozwiązuje się'
     data = safe_download_image(url, timeout=HTTP_TIMEOUT)
     if not data:
-        return None
+        return None, 'nie udało się pobrać obrazu (brak, błąd HTTP albo to nie jest obraz)'
     try:
         from PIL import Image
         with Image.open(io.BytesIO(data)) as img:
             w, h = img.size
-            if w < MIN_COVER_W or h < MIN_COVER_H or looks_like_placeholder(img):
-                return None
-            return w, h
-    except Exception:
-        return None
+            if w < MIN_COVER_W or h < MIN_COVER_H:
+                return None, f'za mały obraz ({w}×{h}px)'
+            if looks_like_placeholder(img):
+                return None, f'wygląda na zaślepkę „brak okładki” ({w}×{h}px)'
+            return (w, h), 'OK'
+    except Exception as exc:
+        return None, f'błąd odczytu obrazu: {exc}'
+
+
+def check_cover(url):
+    """Pobiera obraz i zwraca (szerokość, wysokość) jeśli to sensowna okładka, inaczej None."""
+    return explain_cover(url)[0]
 
 
 def rank_covers(urls, limit=4):
@@ -677,3 +684,64 @@ def download_and_save_book_cover(book_instance, image_url):
     except Exception as e:
         logger.warning('Błąd zapisu okładki dla %s: %s', book_instance, e)
         return False
+
+
+# ==========================================
+# 10. Diagnostyka — co zwraca każde źródło
+# ==========================================
+
+def diagnose_isbn(isbn_raw):
+    """
+    Odpytuje każde źródło osobno i opisuje wynik: czas, błąd, znalezione pola, kandydaci okładek
+    i powód odrzucenia każdej okładki. Używane przez stronę diagnostyczną.
+    """
+    import time
+    clean = clean_isbn_string(isbn_raw)
+    isbn13 = isbn13_of(clean)
+    report = {'isbn': clean, 'isbn13': isbn13, 'variants': get_all_isbn_variants(clean), 'sources': [], 'covers': []}
+    candidates = []
+
+    def run(name, fn):
+        started = time.monotonic()
+        entry = {'name': name, 'ok': False, 'error': '', 'fields': {}, 'covers': [], 'seconds': 0}
+        try:
+            data = fn(isbn13) or {}
+            entry['ok'] = bool(data)
+            entry['covers'] = data.get('covers', [])
+            entry['fields'] = {k: v for k, v in data.items() if k != 'covers'}
+            if not data:
+                entry['error'] = 'brak rekordu dla tego ISBN'
+        except requests.Timeout:
+            entry['error'] = f'przekroczony czas ({HTTP_TIMEOUT} s)'
+        except requests.HTTPError as exc:
+            entry['error'] = f'błąd HTTP {exc.response.status_code if exc.response is not None else ""}'
+        except requests.RequestException as exc:
+            entry['error'] = f'brak połączenia: {exc.__class__.__name__}'
+        except Exception as exc:
+            entry['error'] = f'{exc.__class__.__name__}: {exc}'
+        entry['seconds'] = round(time.monotonic() - started, 2)
+        return entry
+
+    with ThreadPoolExecutor(max_workers=len(SOURCES)) as pool:
+        futures = [pool.submit(run, name, fn) for name, fn in SOURCES]
+        report['sources'] = [f.result() for f in futures]
+
+    for entry in report['sources']:
+        candidates += [(entry['name'], u) for u in entry['covers']]
+    candidates += [('Open Library Covers (po ISBN)', u) for u in openlibrary_cdn_candidates(report['variants'])]
+    title = next((e['fields'].get('title') for e in report['sources'] if e['fields'].get('title')), '')
+    authors = next((e['fields'].get('authors') for e in report['sources'] if e['fields'].get('authors')), '')
+    if title:
+        try:
+            candidates += [('Open Library (po tytule)', u) for u in find_cover_in_openlibrary_search(title, authors)]
+        except Exception as exc:
+            report['sources'].append({'name': 'Open Library (wyszukiwanie po tytule)', 'ok': False,
+                                      'error': str(exc), 'fields': {}, 'covers': [], 'seconds': 0})
+
+    with ThreadPoolExecutor(max_workers=max(1, min(8, len(candidates)))) as pool:
+        results = list(pool.map(lambda c: explain_cover(c[1]), candidates))
+    for (source, url), (size, reason) in zip(candidates, results):
+        report['covers'].append({'source': source, 'url': url, 'ok': bool(size),
+                                 'size': f'{size[0]}×{size[1]}' if size else '', 'reason': reason})
+    return report
+

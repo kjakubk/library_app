@@ -284,3 +284,21 @@ class BookDataSourcesTests(TestCase):
         self.assertContains(resp, 'vendor/html5-qrcode/html5-qrcode.min.js')
         self.assertContains(resp, 'vendor/cropperjs/cropper.min.js')
         self.assertContains(resp, 'id="coverPhotoBtn"')
+
+
+class IsbnDiagnosticsTests(TestCase):
+    def test_diagnostics_page_reports_sources(self):
+        from unittest import mock
+        from library import book_services as bs
+        admin = User.objects.create_superuser('admin_test', 'a@example.com', 'Haslo-Testowe-123!')
+        self.client.force_login(admin)
+        fake = [('e-ISBN (Biblioteka Narodowa)', lambda i: {'title': 'Wiedźmin T.10', 'covers': ['https://example.org/c.jpg']}),
+                ('Google Books', lambda i: {})]
+        with mock.patch.object(bs, 'SOURCES', fake), \
+             mock.patch.object(bs, 'explain_cover', lambda url: (None, 'za mały obraz (90×120px)')), \
+             mock.patch.object(bs, 'find_cover_in_openlibrary_search', lambda t, a=None: []):
+            resp = self.client.get(reverse('book_isbn_diagnostics'), {'isbn': '9788328169739'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Wiedźmin T.10')
+        self.assertContains(resp, 'brak rekordu dla tego ISBN')
+        self.assertContains(resp, 'za mały obraz')
