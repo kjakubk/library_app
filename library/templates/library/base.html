@@ -664,12 +664,14 @@
 
                     <!-- SEKCJA 4: SYSTEM -->
                     <li class="sidebar-section-label mt-3">SYSTEM</li>
+                    {% if user.is_superuser %}
                     <li class="menu-item">
                         <a href="{% url 'user_list' %}" class="sidebar-link {% if 'uzytkownicy' in request.path %}active{% endif %}">
                             <i class="bi bi-people sidebar-icon"></i>
                             <span>Użytkownicy</span>
                         </a>
                     </li>
+                    {% endif %}
                     {% if user.is_superuser or user.is_staff %}
                     <li class="menu-item">
                         <a href="{% url 'download_backup_zip' %}" class="sidebar-link" title="Pobierz archiwum ZIP z bazą i zdjęciami">
@@ -759,7 +761,7 @@
                             <li><h6 class="dropdown-header small text-uppercase">Zalogowano jako</h6></li>
                             <li><span class="dropdown-item-text fw-bold text-body">{{ user.username }}</span></li>
                             <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item small" href="{% url 'user_list' %}"><i class="bi bi-people me-2"></i>Użytkownicy</a></li>
+                            {% if user.is_superuser %}<li><a class="dropdown-item small" href="{% url 'user_list' %}"><i class="bi bi-people me-2"></i>Użytkownicy</a></li>{% endif %}
                             <!-- Link do CV usunięty -->
                             <li><hr class="dropdown-divider my-1"></li>
                             <li><a class="dropdown-item small text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Wyloguj się</a></li>

@@ -154,9 +154,9 @@
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 fw-medium" onclick="openImageModal('{{ form.instance.signature_image.url }}', 'Zdjęcie sygnatury')">
                                                         👁️ Pokaż zdjęcie
                                                     </button>
-                                                    <a href="?delete_img=signature_image" class="btn btn-danger text-white btn-sm rounded-pill px-3 py-1 fw-semibold text-decoration-none shadow-sm">
+                                                    <button type="submit" name="delete_img" value="signature_image" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-3 py-1 fw-semibold text-decoration-none shadow-sm">
                                                         🗑️ Usuń
-                                                    </a>
+                                                    </button>
                                                 </div>
                                             </div>
                                         {% elif template_item and template_item.signature_image %}
@@ -188,9 +188,9 @@
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_1.url }}', 'Zdjęcie produktu (Główne)')">
                                                         👁️ Pokaż
                                                     </button>
-                                                    <a href="?delete_img=image_1" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
+                                                    <button type="submit" name="delete_img" value="image_1" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
                                                         🗑️ Usuń
-                                                    </a>
+                                                    </button>
                                                 </div>
                                             </div>
                                         {% elif template_item and template_item.image_1 %}
@@ -215,9 +215,9 @@
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_2.url }}', 'Zdjęcie produktu (Dodatkowe 1)')">
                                                         👁️ Pokaż
                                                     </button>
-                                                    <a href="?delete_img=image_2" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
+                                                    <button type="submit" name="delete_img" value="image_2" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
                                                         🗑️ Usuń
-                                                    </a>
+                                                    </button>
                                                 </div>
                                             </div>
                                         {% elif template_item and template_item.image_2 %}
@@ -242,9 +242,9 @@
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_3.url }}', 'Zdjęcie produktu (Dodatkowe 2)')">
                                                         👁️ Pokaż
                                                     </button>
-                                                    <a href="?delete_img=image_3" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
+                                                    <button type="submit" name="delete_img" value="image_3" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
                                                         🗑️ Usuń
-                                                    </a>
+                                                    </button>
                                                 </div>
                                             </div>
                                         {% elif template_item and template_item.image_3 %}

@@ -10,6 +10,4 @@ urlpatterns = [
     path('album/<int:pk>/edytuj/', views.edit_album, name='edit_album'),
     path('album/<int:pk>/usun/', views.delete_album, name='delete_album'),
     path('api/kolejnosc/', views.update_photo_order, name='update_photo_order'),
-    path('logowanie/', views.login_view, name='login'),
-    path('wyloguj/', views.logout_view, name='logout'),
 ]

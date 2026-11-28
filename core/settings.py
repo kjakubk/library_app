@@ -23,10 +23,16 @@ except ImportError:
                     key, val = line.split('=', 1)
                     os.environ.setdefault(key.strip(), val.strip())
 
-# Quick-start development settings - unsuitable for production
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-fzl5y4#_weoz1z(3yo=vmr4-xqm&$*30*2lm#co#oyo$@bop7d')
-
 DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
+
+# SECRET_KEY musi pochodzić ze zmiennej środowiskowej (.env). Klucz zastępczy działa tylko przy DEBUG=True.
+SECRET_KEY = os.getenv('SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-local-dev-only-do-not-use-in-production'
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Brak zmiennej SECRET_KEY. Ustaw ją w pliku .env lub w panelu hostingu.')
 
 allowed_hosts_env = os.getenv('ALLOWED_HOSTS', '*')
 ALLOWED_HOSTS = [host.strip() for host in allowed_hosts_env.split(',') if host.strip()] if allowed_hosts_env != '*' else ['*']
@@ -167,9 +173,15 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Django 5.1+ nie obsługuje już STATICFILES_STORAGE — konfiguracja przez STORAGES
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 try:
-    import whitenoise
-    STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+    import whitenoise  # noqa: F401
+    STORAGES['staticfiles'] = {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'}
 except ImportError:
     pass
 
@@ -185,6 +197,17 @@ LOGOUT_REDIRECT_URL = 'login'
 # Dozwolone loginy lub emaile rozdzielone przecinkami. Administratorzy i superuserzy mają dostęp automatyczny.
 whitelist_env = os.getenv('AUTH_WHITELIST', 'jakub,admin,postgres')
 AUTH_WHITELIST = [item.strip().lower() for item in whitelist_env.split(',') if item.strip()]
+
+# Bezpieczeństwo produkcyjne (aktywne tylko przy DEBUG=False)
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 't')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
+    SESSION_COOKIE_HTTPONLY = True
 
 # Upload limits (dla masowych importów wyciągów bankowych z tysiącami transakcji)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 100000

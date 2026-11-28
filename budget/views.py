@@ -1,6 +1,6 @@
 import csv
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, date, timedelta
 
 from django.shortcuts import render, redirect, get_object_or_404
@@ -11,6 +11,9 @@ from django.views.decorators.http import require_POST
 from django.db.models import Sum, Q
 from django.core.paginator import Paginator
 from django.utils import timezone
+from django.urls import reverse
+
+from core.net_utils import safe_next_url, safe_int
 
 from .models import (
     Account, Category, Transaction, MonthlyBudget,
@@ -36,8 +39,8 @@ def budget_dashboard(request):
     
     # Pobieranie wybranego miesiąca i roku
     try:
-        current_year = int(request.GET.get('year', today.year))
-        current_month = int(request.GET.get('month', today.month))
+        current_year = safe_int(request.GET.get('year'), today.year, 1900, 2200)
+        current_month = safe_int(request.GET.get('month'), today.month, 1, 12)
         if current_month < 1 or current_month > 12:
             current_month = today.month
     except (ValueError, TypeError):
@@ -94,7 +97,14 @@ def budget_dashboard(request):
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
     # 3. PLANOWANE WYDATKI NA KATEGORIE (Budżet miesięczny)
-    budget_items, total_planned_expense, total_actual_spent = get_effective_budget_items(current_year, current_month)
+    budget_items, total_planned_expense, _categorized_spent = get_effective_budget_items(current_year, current_month)
+    # Rzeczywiste wydatki liczymy ze WSZYSTKICH transakcji (także bez kategorii, np. po imporcie CSV)
+    total_actual_spent = Transaction.objects.filter(
+        transaction_type='expense',
+        date__year=current_year,
+        date__month=current_month
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    uncategorized_spent = total_actual_spent - _categorized_spent
 
     # 4. BILANS & WSKAŹNIKI FINANSOWE
     # Planowany bilans = Planowane pensje - Planowane wydatki na kategorie
@@ -164,6 +174,8 @@ def budget_dashboard(request):
         'budget_items': budget_items,
         'total_planned_expense': total_planned_expense,
         'total_actual_spent': total_actual_spent,
+        'uncategorized_spent': uncategorized_spent,
+        'budget_remaining': total_planned_expense - total_actual_spent,
         'execution_percentage': execution_percentage,
         'category_form': category_form,
 
@@ -285,8 +297,7 @@ def transaction_create(request):
         if form.is_valid():
             tx = form.save()
             messages.success(request, f'Dodano transakcję: {tx.title} ({tx.amount:,.2f} PLN)')
-            next_url = request.POST.get('next') or 'budget_dashboard'
-            return redirect(next_url)
+            return redirect(safe_next_url(request, reverse('budget_dashboard')))
         else:
             messages.error(request, 'Wystąpił błąd formularza. Sprawdź poprawność wpisanych danych.')
     else:
@@ -324,7 +335,7 @@ def transaction_delete(request, pk):
     title = tx.title
     tx.delete()
     messages.info(request, f'Usunięto transakcję: {title}')
-    return redirect(request.POST.get('next') or 'transaction_list')
+    return redirect(safe_next_url(request, reverse('transaction_list')))
 
 
 # ==========================================
@@ -455,8 +466,8 @@ def get_effective_budget_items(year, month):
 @login_required
 def budget_settings(request):
     today = timezone.now().date()
-    current_year = int(request.GET.get('year', today.year))
-    current_month = int(request.GET.get('month', today.month))
+    current_year = safe_int(request.GET.get('year'), today.year, 1900, 2200)
+    current_month = safe_int(request.GET.get('month'), today.month, 1, 12)
 
     categories_expense = Category.objects.filter(category_type='expense')
     categories_income = Category.objects.filter(category_type='income')
@@ -524,9 +535,15 @@ def category_delete(request, pk):
 @require_POST
 def budget_goal_save(request):
     category_id = request.POST.get('category')
-    year = int(request.POST.get('year', timezone.now().year))
-    month = int(request.POST.get('month', timezone.now().month))
-    amount = Decimal(request.POST.get('amount_limit', '0.00'))
+    year = safe_int(request.POST.get('year'), timezone.now().year, 1900, 2200)
+    month = safe_int(request.POST.get('month'), timezone.now().month, 1, 12)
+    try:
+        amount = Decimal((request.POST.get('amount_limit') or '0').replace(' ', '').replace(',', '.'))
+    except InvalidOperation:
+        messages.error(request, 'Niepoprawna kwota limitu.')
+        return redirect(f'/budzet/ustawienia/?year={year}&month={month}&tab=limits')
+    if amount < 0:
+        amount = Decimal('0.00')
     apply_to_future = request.POST.get('apply_to_all_future') == 'on' or request.POST.get('apply_to_all_future') == '1'
 
     category = get_object_or_404(Category, pk=category_id)
@@ -575,8 +592,8 @@ def recurring_payment_toggle_paid(request, pk):
     rec = get_object_or_404(RecurringPayment, pk=pk)
     today = timezone.now().date()
 
-    target_year = int(request.POST.get('year', today.year))
-    target_month = int(request.POST.get('month', today.month))
+    target_year = safe_int(request.POST.get('year'), today.year, 1900, 2200)
+    target_month = safe_int(request.POST.get('month'), today.month, 1, 12)
     
     # Sprawdzamy czy w docelowym miesiącu jest już opłacona
     if not rec.is_paid_in_month(target_year, target_month):
@@ -620,7 +637,7 @@ def recurring_payment_toggle_paid(request, pk):
         ).delete()
         messages.info(request, f'Cofnięto status opłacenia dla "{rec.title}".')
 
-    return redirect(request.POST.get('next') or 'budget_dashboard')
+    return redirect(safe_next_url(request, reverse('budget_dashboard')))
 
 
 @login_required
@@ -905,8 +922,8 @@ def planned_expense_fulfill(request, pk):
     
     amount_str = request.POST.get('amount')
     try:
-        actual_amount = Decimal(amount_str) if amount_str else item.estimated_amount
-    except Exception:
+        actual_amount = Decimal(amount_str.replace(',', '.')) if amount_str else item.estimated_amount
+    except (InvalidOperation, AttributeError):
         actual_amount = item.estimated_amount
 
     today = timezone.now().date()
@@ -930,7 +947,7 @@ def planned_expense_fulfill(request, pk):
         messages.success(request, f'Zakup "{item.title}" został oznaczony jako zrealizowany!')
 
     item.save()
-    return redirect(request.POST.get('next') or 'planned_expense_list')
+    return redirect(safe_next_url(request, reverse('planned_expense_list')))
 
 
 # ==========================================
@@ -941,8 +958,8 @@ def planned_expense_fulfill(request, pk):
 def planned_income_list(request):
     """Widok planowania pensji i wpływów na kolejne miesiące (harmonogram)."""
     today = timezone.now().date()
-    current_year = int(request.GET.get('year', today.year))
-    current_month = int(request.GET.get('month', today.month))
+    current_year = safe_int(request.GET.get('year'), today.year, 1900, 2200)
+    current_month = safe_int(request.GET.get('month'), today.month, 1, 12)
 
     # Pobieramy zestawienie na kolejne 6 miesięcy od wybranego
     months_data = []
@@ -992,7 +1009,7 @@ def planned_income_create(request):
         err_list = [f"{field}: {errs[0]}" if field != '__all__' else errs[0] for field, errs in form.errors.items()]
         messages.error(request, f'Błąd podczas dodawania pensji: {", ".join(err_list)}')
     
-    next_url = request.POST.get('next')
+    next_url = safe_next_url(request, None)
     if next_url:
         return redirect(next_url)
     return redirect(f'/budzet/?year={year}&month={month}')
@@ -1006,7 +1023,7 @@ def planned_income_edit(request, pk):
         if form.is_valid():
             form.save()
             messages.success(request, f'Zaktualizowano pensję: "{item.title}"')
-            next_url = request.POST.get('next')
+            next_url = safe_next_url(request, None)
             if next_url:
                 return redirect(next_url)
             return redirect(f'/budzet/?year={item.year}&month={item.month}')
@@ -1029,7 +1046,7 @@ def planned_income_delete(request, pk):
     y, m = item.year, item.month
     item.delete()
     messages.info(request, f'Usunięto planowaną pensję: "{title}"')
-    next_url = request.POST.get('next')
+    next_url = safe_next_url(request, None)
     if next_url:
         return redirect(next_url)
     return redirect(f'/budzet/?year={y}&month={m}')
@@ -1046,7 +1063,7 @@ def planned_income_toggle_received(request, pk):
 
     status_str = "wpłynęła na konto" if item.is_received else "oznaczona jako oczekująca"
     messages.success(request, f'Pensja "{item.title}" została {status_str}.')
-    next_url = request.POST.get('next')
+    next_url = safe_next_url(request, None)
     if next_url:
         return redirect(next_url)
     return redirect(f'/budzet/?year={item.year}&month={item.month}')
@@ -1059,8 +1076,8 @@ def planned_income_toggle_received(request, pk):
 @login_required
 @require_POST
 def budget_bulk_save(request):
-    year = int(request.POST.get('year', timezone.now().year))
-    month = int(request.POST.get('month', timezone.now().month))
+    year = safe_int(request.POST.get('year'), timezone.now().year, 1900, 2200)
+    month = safe_int(request.POST.get('month'), timezone.now().month, 1, 12)
     apply_defaults = request.POST.get('apply_to_all_future') in ('on', '1', 'true')
 
     categories = Category.objects.filter(category_type='expense')
@@ -1096,8 +1113,8 @@ def budget_bulk_save(request):
 @login_required
 @require_POST
 def budget_copy_previous_month(request):
-    year = int(request.POST.get('year', timezone.now().year))
-    month = int(request.POST.get('month', timezone.now().month))
+    year = safe_int(request.POST.get('year'), timezone.now().year, 1900, 2200)
+    month = safe_int(request.POST.get('month'), timezone.now().month, 1, 12)
 
     if month == 1:
         prev_year = year - 1

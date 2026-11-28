@@ -11,7 +11,11 @@ from django.contrib.auth.models import User
 
 username = os.environ.get('DJANGO_SUPERUSER_USERNAME', 'jakub')
 email = os.environ.get('DJANGO_SUPERUSER_EMAIL', 'jakub@example.com')
-password = os.environ.get('DJANGO_SUPERUSER_PASSWORD', 'admin1234')
+password = os.environ.get('DJANGO_SUPERUSER_PASSWORD')
+
+if not password:
+    print("[POMINIĘTO] Brak zmiennej DJANGO_SUPERUSER_PASSWORD — konto administratora nie zostało utworzone/zmienione.")
+    sys.exit(0)
 
 if not User.objects.filter(username=username).exists():
     User.objects.create_superuser(username=username, email=email, password=password)
@@ -19,7 +23,7 @@ if not User.objects.filter(username=username).exists():
 else:
     # Upewniamy się, że hasło jest zgodne
     user = User.objects.get(username=username)
-    if os.environ.get('DJANGO_SUPERUSER_PASSWORD'):
+    if password:
         user.set_password(password)
         user.is_staff = True
         user.is_superuser = True

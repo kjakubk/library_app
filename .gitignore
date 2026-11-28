@@ -12,3 +12,4 @@ staticfiles/
 scratch/
 *.local.py
 share.py
+da_portfolio/
