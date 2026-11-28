@@ -243,7 +243,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <form method="POST" action="{% url 'fix_missing_covers' %}" class="d-inline m-0">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-warning btn-sm px-3 py-2 rounded-pill fw-medium d-flex align-items-center gap-1" title="Pobierz brakujące okładki (maks. 25 książek na jedno uruchomienie)">
+                    <button type="submit" class="btn btn-outline-warning btn-sm px-3 py-2 rounded-pill fw-medium d-flex align-items-center gap-1" title="Pobierz brakujące okładki (ok. 20 sekund na jedno kliknięcie)">
                         <i class="bi bi-magic" aria-hidden="true"></i> Okładki
                     </button>
                 </form>
