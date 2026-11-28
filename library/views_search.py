@@ -42,3 +42,13 @@ def global_search(request):
             'items': items,
         })
     return JsonResponse({'query': query, 'groups': groups})
+
+
+@login_required
+def book_isbn_diagnostics(request):
+    """Strona diagnostyczna: co każde źródło zwraca dla danego ISBN i dlaczego okładka została odrzucona."""
+    from django.shortcuts import render
+    from .book_services import diagnose_isbn
+    isbn = (request.GET.get('isbn') or '').strip()
+    report = diagnose_isbn(isbn) if isbn else None
+    return render(request, 'library/book_diagnostics.html', {'isbn': isbn, 'report': report})
