@@ -153,6 +153,25 @@ def process_csv_import(csv_file):
                         description = api_data.get('description', '')
                     if not language:
                         language = api_data.get('language', 'PL')
+                    # Nowe pola z e-ISBN / BN: tłumacze, seria, tom, oprawa, wydanie, podtytuł...
+                    if not subtitle:
+                        subtitle = api_data.get('subtitle', '')
+                    if not translators:
+                        translators = api_data.get('translators', '')
+                    if not illustrators:
+                        illustrators = api_data.get('illustrators', '')
+                    if not editors:
+                        editors = api_data.get('editors', '')
+                    if not narrators:
+                        narrators = api_data.get('narrators', '')
+                    if not series:
+                        series = api_data.get('series', '')
+                    if not volume:
+                        volume = str(api_data.get('volume', ''))[:50]
+                    if not format_val:
+                        format_val = api_data.get('format', '')
+                    if not edition:
+                        edition = str(api_data.get('edition', ''))[:100]
                     api_cover_url = api_data.get('cover_url')
 
             if not title and not isbn_val:

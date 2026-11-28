@@ -130,8 +130,8 @@
 {% endif %}
 
 <!-- Modal Croppera -->
-<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+<link href="{% static 'vendor/cropperjs/cropper.min.css' %}" rel="stylesheet">
+<script src="{% static 'vendor/cropperjs/cropper.min.js' %}"></script>
 
 <div class="modal fade" id="cropModal" tabindex="-1" aria-labelledby="cropModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-lg">

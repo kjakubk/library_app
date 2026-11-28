@@ -207,3 +207,80 @@ class RedesignTests(TestCase):
                                    amount=Decimal('100'), date=today, title='Test')
         resp = self.client.get(reverse('budget_dashboard'))
         self.assertContains(resp, 'width: 33.33%')
+
+
+class BookDataSourcesTests(TestCase):
+    """Parsowanie e-ISBN (ONIX) i katalogu BN (MARC), scalanie źródeł, rozpoznawanie zaślepek okładek."""
+
+    FIXTURES = __import__('pathlib').Path(__file__).resolve().parent / 'test_fixtures'
+
+    def test_parse_onix(self):
+        from library.book_services import parse_onix
+        d = parse_onix((self.FIXTURES / 'onix_sample.xml').read_bytes())
+        self.assertEqual(d['title'], 'Ostatnie życzenie')
+        self.assertEqual(d['subtitle'], 'opowiadania')
+        self.assertEqual(d['authors'], 'Andrzej Sapkowski')
+        self.assertEqual(d['series'], 'Saga o wiedźminie')
+        self.assertEqual(d['volume'], '1')
+        self.assertEqual(d['page_count'], 332)
+        self.assertEqual(d['format'], 'Oprawa miękka')
+        self.assertEqual(d['published_at'], '2014')
+        self.assertEqual(d['description'], 'Pierwszy tom sagi.')
+        self.assertTrue(d['covers'][0].endswith('.jpg'))
+
+    def test_parse_marcxml(self):
+        from library.book_services import parse_marcxml
+        d = parse_marcxml((self.FIXTURES / 'marc_sample.xml').read_bytes())
+        self.assertEqual(d['title'], 'Ostatnie życzenie')
+        self.assertEqual(d['authors'], 'Andrzej Sapkowski')
+        self.assertEqual(d['translators'], 'Anna Nowak')
+        self.assertEqual(d['illustrators'], 'Piotr Wiśniewski')
+        self.assertEqual(d['page_count'], 332)
+        self.assertEqual(d['publisher'], 'SuperNowa')
+        self.assertEqual(d['edition'], 'Wydanie 3')
+        self.assertEqual(d['language'], 'PL')
+        self.assertIn('Fantastyka', d['categories'])
+
+    def test_placeholder_detection(self):
+        from PIL import Image, ImageDraw
+        from library.book_services import looks_like_placeholder
+        blank = Image.new('RGB', (128, 190), (245, 245, 245))
+        ImageDraw.Draw(blank).text((10, 90), 'Image not available', fill=(150, 150, 150))
+        self.assertTrue(looks_like_placeholder(blank))
+        cover = Image.new('RGB', (128, 190), (30, 60, 120))
+        d = ImageDraw.Draw(cover)
+        for i in range(0, 190, 12):
+            d.rectangle([0, i, 128, i + 6], fill=(200, 80, 40))
+        self.assertFalse(looks_like_placeholder(cover))
+
+    def test_unified_data_merges_sources(self):
+        from unittest import mock
+        from library import book_services as bs
+        fake_sources = [
+            ('e-ISBN (Biblioteka Narodowa)', lambda isbn: {'title': 'Tytuł z e-ISBN', 'series': 'Seria', 'covers': ['https://example.org/a.jpg']}),
+            ('Katalog Biblioteki Narodowej', lambda isbn: {'title': 'Tytuł z BN', 'translators': 'Anna Nowak', 'page_count': 300}),
+            ('Google Books', lambda isbn: (_ for _ in ()).throw(RuntimeError('brak sieci'))),
+            ('Open Library', lambda isbn: {}),
+        ]
+        with mock.patch.object(bs, 'SOURCES', fake_sources), \
+             mock.patch.object(bs, 'rank_covers', lambda urls, limit=4: [{'url': u, 'width': 600, 'height': 900} for u in urls[:1]]):
+            d = bs.get_unified_book_data('978-83-7578-063-5')
+        self.assertEqual(d['title'], 'Tytuł z e-ISBN')
+        self.assertEqual(d['translators'], 'Anna Nowak')
+        self.assertEqual(d['page_count'], 300)
+        self.assertEqual(d['series'], 'Seria')
+        self.assertEqual(d['cover_url'], 'https://example.org/a.jpg')
+        self.assertEqual(d['sources_used'], ['e-ISBN (Biblioteka Narodowa)', 'Katalog Biblioteki Narodowej'])
+
+    def test_isbn_variants(self):
+        from library.book_services import get_all_isbn_variants, isbn13_of
+        self.assertEqual(get_all_isbn_variants('83-7578-063-5'), ['8375780635', '9788375780635'])
+        self.assertEqual(isbn13_of('8375780635'), '9788375780635')
+
+    def test_book_form_uses_local_scanner_and_cropper(self):
+        admin = User.objects.create_superuser('admin_test', 'a@example.com', 'Haslo-Testowe-123!')
+        self.client.force_login(admin)
+        resp = self.client.get(reverse('book_create'))
+        self.assertContains(resp, 'vendor/html5-qrcode/html5-qrcode.min.js')
+        self.assertContains(resp, 'vendor/cropperjs/cropper.min.js')
+        self.assertContains(resp, 'id="coverPhotoBtn"')

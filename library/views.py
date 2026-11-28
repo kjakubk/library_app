@@ -893,36 +893,50 @@ def fetch_book_data(request, isbn):
     return JsonResponse({'error': 'Nie znaleziono książki w bazach zewnętrznych.'}, status=404)
 
 
-FIX_COVERS_BATCH_SIZE = 25
+FIX_COVERS_TIME_BUDGET = 20  # sekund na jedno kliknięcie (limit czasu żądania na serwerze to zwykle 30 s)
 
 
 @login_required
 @require_POST
 def fix_missing_covers(request):
     """
-    Skanuje książki bez okładki i pobiera je kaskadowo z Open Library CDN, Open Library Search,
-    Google Books Hi-Res oraz Wolnych Lektur. Przetwarza maksymalnie FIX_COVERS_BATCH_SIZE książek
-    na jedno uruchomienie, żeby nie przekroczyć limitu czasu żądania na serwerze.
+    Szuka okładek dla książek bez okładki (e-ISBN, Google Books, Open Library — równolegle, po 3 książki naraz).
+    Działa najwyżej ok. 20 sekund na kliknięcie. Książki, dla których okładki nie znaleziono,
+    są zapamiętywane w sesji i pomijane przy kolejnych uruchomieniach.
     """
-    books_without_covers = Book.objects.filter(Q(image='') | Q(image__isnull=True))
-    remaining_total = books_without_covers.count()
-    fixed_count = 0
+    import time
+    from concurrent.futures import ThreadPoolExecutor
 
-    for book in books_without_covers[:FIX_COVERS_BATCH_SIZE]:
-        cover_url = find_best_cover_for_book(
-            isbn=book.isbn, 
-            title=book.title, 
-            authors=book.authors
-        )
-        if cover_url:
-            saved = download_and_save_book_cover(book, cover_url)
-            if saved:
-                fixed_count += 1
+    tried = set(request.session.get('cover_tried_ids', []))
+    queue = list(
+        Book.objects.filter(Q(image='') | Q(image__isnull=True)).exclude(pk__in=tried).order_by('pk')
+    )
+    started = time.monotonic()
+    fixed_count = checked = 0
 
-    left = max(0, remaining_total - FIX_COVERS_BATCH_SIZE)
-    msg = f"Zaktualizowano okładki dla {fixed_count} książek."
-    if left:
-        msg += f" Do sprawdzenia zostało jeszcze {left} — uruchom ponownie, aby kontynuować."
+    def work(book):
+        url = find_best_cover_for_book(isbn=book.isbn, title=book.title, authors=book.authors)
+        return book, url
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        idx = 0
+        while idx < len(queue) and time.monotonic() - started < FIX_COVERS_TIME_BUDGET:
+            batch = queue[idx:idx + 3]
+            idx += len(batch)
+            for book, url in pool.map(work, batch):
+                checked += 1
+                if url and download_and_save_book_cover(book, url):
+                    fixed_count += 1
+                else:
+                    tried.add(book.pk)
+
+    request.session['cover_tried_ids'] = sorted(tried)
+    left = len(queue) - checked
+    msg = f"Sprawdzono {checked} książek, dodano okładki dla {fixed_count}."
+    if left > 0:
+        msg += f" Zostało jeszcze {left} do sprawdzenia — kliknij ponownie, aby kontynuować."
+    elif tried:
+        msg += f" Dla {len(tried)} książek nie znaleziono okładki w bazach — możesz zrobić zdjęcie okładki w edycji książki."
     messages.success(request, msg)
     return redirect('book_list')
 

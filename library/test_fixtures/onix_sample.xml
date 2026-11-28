@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ONIXMessage xmlns="http://ns.editeur.org/onix/3.0/reference" release="3.0">
+  <Header><Sender><SenderName>e-ISBN</SenderName></Sender></Header>
+  <Product>
+    <RecordReference>9788375780635</RecordReference>
+    <ProductIdentifier><ProductIDType>15</ProductIDType><IDValue>9788375780635</IDValue></ProductIdentifier>
+    <DescriptiveDetail>
+      <ProductComposition>00</ProductComposition>
+      <ProductForm>BC</ProductForm>
+      <Collection><CollectionType>10</CollectionType>
+        <TitleDetail><TitleType>01</TitleType><TitleElement><TitleElementLevel>02</TitleElementLevel><PartNumber>1</PartNumber><TitleText>Saga o wiedźminie</TitleText></TitleElement></TitleDetail>
+      </Collection>
+      <TitleDetail><TitleType>01</TitleType><TitleElement><TitleElementLevel>01</TitleElementLevel><TitleText>Ostatnie życzenie</TitleText><Subtitle>opowiadania</Subtitle></TitleElement></TitleDetail>
+      <Contributor><SequenceNumber>1</SequenceNumber><ContributorRole>A01</ContributorRole><PersonNameInverted>Sapkowski, Andrzej</PersonNameInverted></Contributor>
+      <Contributor><SequenceNumber>2</SequenceNumber><ContributorRole>A12</ContributorRole><PersonName>Jan Kowalski</PersonName></Contributor>
+      <EditionNumber>3</EditionNumber>
+      <Language><LanguageRole>01</LanguageRole><LanguageCode>pol</LanguageCode></Language>
+      <Extent><ExtentType>00</ExtentType><ExtentValue>332</ExtentValue><ExtentUnit>03</ExtentUnit></Extent>
+      <Subject><SubjectSchemeIdentifier>20</SubjectSchemeIdentifier><SubjectHeadingText>Fantastyka</SubjectHeadingText></Subject>
+    </DescriptiveDetail>
+    <CollateralDetail>
+      <TextContent><TextType>03</TextType><ContentAudience>00</ContentAudience><Text textformat="05">&lt;p&gt;Pierwszy tom &lt;b&gt;sagi&lt;/b&gt;.&lt;/p&gt;</Text></TextContent>
+      <SupportingResource><ResourceContentType>01</ResourceContentType><ContentAudience>00</ContentAudience><ResourceMode>03</ResourceMode>
+        <ResourceVersion><ResourceForm>02</ResourceForm><ResourceLink>https://e-isbn.pl/IsbnWeb/covers/9788375780635.jpg</ResourceLink></ResourceVersion>
+      </SupportingResource>
+    </CollateralDetail>
+    <PublishingDetail>
+      <Publisher><PublishingRole>01</PublishingRole><PublisherName>SuperNowa</PublisherName></Publisher>
+      <PublishingDate><PublishingDateRole>01</PublishingDateRole><Date>20140512</Date></PublishingDate>
+    </PublishingDetail>
+  </Product>
+</ONIXMessage>

@@ -47,13 +47,14 @@
                         <!-- Pasek stanu pobierania API -->
                         <div id="apiStatusBanner" class="alert alert-info rounded-4 d-none mb-4 shadow-sm align-items-center gap-3">
                             <div class="spinner-border spinner-border-sm text-primary flex-shrink-0" role="status"></div>
-                            <div class="small" id="apiStatusText">Przeszukiwanie baz Biblioteki Narodowej, Google Books i Open Library...</div>
+                            <div class="small" id="apiStatusText">Przeszukiwanie e-ISBN, katalogu Biblioteki Narodowej, Google Books i Open Library…</div>
                         </div>
 
                         <!-- Źródła danych badge -->
-                        <div id="apiSourcesBadge" class="d-none mb-3">
-                            <span class="small text-muted me-2">Pobrano z:</span>
+                        <div id="apiSourcesBadge" class="d-none mb-3 small">
+                            <span class="text-muted me-2">Pobrano z:</span>
                             <span id="apiSourcesList"></span>
+                            <div class="text-muted mt-1" id="apiFilledInfo"></div>
                         </div>
 
                         <!-- Błędy globalne formularza -->
@@ -65,7 +66,7 @@
 
                         <div class="row g-3 align-items-end">
                             {% for field in form %}
-                                <div class="col-12 {% if field.name in 'title subtitle description authors categories image tags translators illustrators' %}col-md-12{% else %}col-md-6{% endif %} mb-2 position-relative">
+                                <div class="col-12 {% if field.name in 'isbn title subtitle description authors categories image tags translators illustrators' %}col-md-12{% else %}col-md-6{% endif %} mb-2 position-relative">
                                     
                                     {% if field.field.widget.input_type == 'checkbox' %}
                                         <div class="form-check form-switch bg-body-tertiary p-3 rounded-3 border d-flex align-items-center mb-0 mt-3" style="min-height: 48px;">
@@ -83,11 +84,11 @@
                                         {% if field.name == 'isbn' %}
                                             <div class="input-group">
                                                 {{ field }}
-                                                <button type="button" class="btn btn-primary shadow-none px-3.5 fw-semibold d-flex align-items-center gap-2" id="fetchIsbnBtn" title="Pobierz dane po numerze ISBN">
-                                                    <i class="bi bi-cloud-arrow-down-fill"></i> <span class="d-none d-sm-inline">Pobierz dane i okładkę</span>
+                                                <button type="button" class="btn btn-outline-secondary shadow-none px-3 fw-medium d-flex align-items-center gap-2" id="scanIsbnBtn" title="Zeskanuj kod kreskowy aparatem">
+                                                    <i class="bi bi-upc-scan"></i> <span class="d-none d-sm-inline">Skanuj kod</span>
                                                 </button>
-                                                <button type="button" class="btn btn-secondary shadow-none px-3 fw-medium d-flex align-items-center gap-2" id="scanIsbnBtn" title="Zeskanuj kod kreskowy aparatem">
-                                                    <i class="bi bi-camera-fill"></i> <span class="d-none d-sm-inline">Skanuj</span>
+                                                <button type="button" class="btn btn-primary shadow-none px-3 fw-semibold d-flex align-items-center gap-2" id="fetchIsbnBtn" title="Pobierz dane po numerze ISBN">
+                                                    <i class="bi bi-cloud-arrow-down"></i> <span class="d-none d-sm-inline">Pobierz dane</span>
                                                 </button>
                                             </div>
                                         {% else %}
@@ -107,6 +108,14 @@
 
                                     <!-- Dedykowany kontener podglądu okładki pod polem image -->
                                     {% if field.name == 'image' %}
+                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="coverPhotoBtn"><i class="bi bi-camera me-1"></i>Zrób zdjęcie okładki</button>
+                                            <input type="file" accept="image/*" capture="environment" id="coverPhotoInput" class="d-none">
+                                        </div>
+                                        <div id="coverCandidatesWrap" class="mt-3 d-none">
+                                            <div class="small fw-semibold mb-2">Znalezione okładki — kliknij, aby wybrać:</div>
+                                            <div id="coverCandidates" class="d-flex flex-wrap gap-2"></div>
+                                        </div>
                                         <div id="apiCoverPreviewContainer" class="mt-3 {% if not cover_url and not form.instance.image %}d-none{% endif %}">
                                             <div class="p-3 bg-body-tertiary border rounded-4 shadow-sm d-flex flex-wrap align-items-center gap-3">
                                                 <img id="coverPreviewImg" src="{% if cover_url %}{{ cover_url }}{% elif form.instance.image %}{{ form.instance.image.url }}{% endif %}" alt="Podgląd okładki" class="rounded-3 shadow-sm border" style="height: 110px; width: 75px; object-fit: cover;">
@@ -194,13 +203,47 @@
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Zamknij"></button>
             </div>
             <div class="modal-body p-0">
-                <div id="reader" width="100%" class="rounded-bottom-4 overflow-hidden bg-dark"></div>
+                <div id="reader" class="overflow-hidden bg-dark" style="min-height: 240px;"></div>
+                <div class="p-3">
+                    <div class="small text-muted mb-2" id="scannerHint">Skieruj aparat na kod kreskowy z tyłu książki (zaczyna się od 978 lub 979).</div>
+                    <label class="btn btn-outline-secondary btn-sm mb-0">
+                        <i class="bi bi-image me-1"></i>Zeskanuj ze zdjęcia
+                        <input type="file" accept="image/*" capture="environment" id="scanFromPhotoInput" class="d-none">
+                    </label>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<!-- Modal kadrowania zdjęcia okładki -->
+<div class="modal fade" id="cropModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-crop me-2"></i>Wykadruj okładkę</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body p-0 bg-dark" style="max-height: 70vh;">
+                <img id="cropImage" alt="" style="display:block; max-width:100%;">
+            </div>
+            <div class="modal-footer justify-content-between">
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" data-crop-rotate="-90" title="Obróć w lewo"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" data-crop-rotate="90" title="Obróć w prawo"><i class="bi bi-arrow-clockwise"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" data-crop-ratio="0.6667">2:3</button>
+                    <button type="button" class="btn btn-outline-secondary" data-crop-ratio="NaN">Dowolnie</button>
+                </div>
+                <button type="button" class="btn btn-primary" id="cropConfirmBtn"><i class="bi bi-check-lg me-1"></i>Użyj tego kadru</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% load static %}
+<link rel="stylesheet" href="{% static 'vendor/cropperjs/cropper.min.css' %}">
+<script src="{% static 'vendor/cropperjs/cropper.min.js' %}"></script>
+<script src="{% static 'vendor/html5-qrcode/html5-qrcode.min.js' %}"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
@@ -235,157 +278,255 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    // --- 2. Obsługa API, podglądu okładki i skanera ---
+    // --- 2. Pobieranie danych, okładki, skaner kodów, zdjęcie okładki ---
     const scanBtn = document.getElementById('scanIsbnBtn');
     const fetchBtn = document.getElementById('fetchIsbnBtn');
     const scannerModalEl = document.getElementById('scannerModal');
-    const isbnInput = document.getElementById('id_isbn'); 
+    const isbnInput = document.getElementById('id_isbn');
     const coverUrlInput = document.getElementById('id_cover_url');
+    const imageInput = document.getElementById('id_image');
     const coverPreviewContainer = document.getElementById('apiCoverPreviewContainer');
     const coverPreviewImg = document.getElementById('coverPreviewImg');
     const removeCoverBtn = document.getElementById('removeCoverBtn');
     const customUrlBtn = document.getElementById('customUrlBtn');
     const apiStatusBanner = document.getElementById('apiStatusBanner');
-    const apiStatusText = document.getElementById('apiStatusText');
     const apiSourcesBadge = document.getElementById('apiSourcesBadge');
     const apiSourcesList = document.getElementById('apiSourcesList');
+    const apiFilledInfo = document.getElementById('apiFilledInfo');
+    const candidatesWrap = document.getElementById('coverCandidatesWrap');
+    const candidatesBox = document.getElementById('coverCandidates');
 
-    let html5QrcodeScanner = null;
+    const FIELD_LABELS = {
+        title: 'tytuł', subtitle: 'podtytuł', authors: 'autorzy', publisher: 'wydawnictwo', published_at: 'rok',
+        page_count: 'strony', language: 'język', categories: 'kategorie', description: 'opis', translators: 'tłumacze',
+        illustrators: 'ilustratorzy', editors: 'redaktorzy', narrators: 'lektorzy', photographers: 'fotografowie',
+        format: 'oprawa', edition: 'wydanie', series: 'seria', volume: 'tom'
+    };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function setStatus(kind, html) {
+        if (!apiStatusBanner) return;
+        apiStatusBanner.className = `alert alert-${kind} rounded-4 mb-4 shadow-sm d-flex align-items-center gap-3`;
+        apiStatusBanner.innerHTML = html;
+    }
 
     function showCoverPreview(url) {
-        if (url && coverPreviewImg && coverPreviewContainer) {
-            coverPreviewImg.src = url;
-            coverPreviewContainer.classList.remove('d-none');
-            if (coverUrlInput) coverUrlInput.value = url;
-        }
+        if (!url || !coverPreviewImg || !coverPreviewContainer) return;
+        coverPreviewImg.src = url;
+        coverPreviewContainer.classList.remove('d-none');
+        if (coverUrlInput) coverUrlInput.value = url.startsWith('http') ? url : '';
+    }
+
+    function renderCandidates(list) {
+        if (!candidatesBox || !candidatesWrap) return;
+        candidatesBox.innerHTML = '';
+        if (!list || list.length < 2) { candidatesWrap.classList.add('d-none'); return; }
+        list.forEach((c, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'p-0 border rounded-2 overflow-hidden bg-body' + (i === 0 ? ' border-primary border-2' : '');
+            b.style.width = '74px';
+            b.title = `${c.width}×${c.height}px`;
+            b.innerHTML = `<img src="${esc(c.url)}" alt="" style="width:74px;height:108px;object-fit:cover;display:block"><span class="d-block small text-muted" style="font-size:.65rem">${c.width}×${c.height}</span>`;
+            b.addEventListener('click', () => {
+                candidatesBox.querySelectorAll('button').forEach(x => x.classList.remove('border-primary', 'border-2'));
+                b.classList.add('border-primary', 'border-2');
+                if (imageInput) imageInput.value = '';
+                showCoverPreview(c.url);
+            });
+            candidatesBox.appendChild(b);
+        });
+        candidatesWrap.classList.remove('d-none');
     }
 
     if (removeCoverBtn) {
-        removeCoverBtn.addEventListener('click', function() {
+        removeCoverBtn.addEventListener('click', function () {
             if (coverUrlInput) coverUrlInput.value = '';
+            if (imageInput) imageInput.value = '';
             if (coverPreviewContainer) coverPreviewContainer.classList.add('d-none');
         });
     }
 
     if (customUrlBtn) {
-        customUrlBtn.addEventListener('click', function() {
+        customUrlBtn.addEventListener('click', function () {
             const url = prompt('Wklej bezpośredni link URL do okładki (JPG/PNG):', coverUrlInput ? coverUrlInput.value : '');
-            if (url && url.trim().startsWith('http')) {
-                showCoverPreview(url.trim());
-            }
+            if (url && url.trim().startsWith('http')) showCoverPreview(url.trim());
         });
+    }
+
+    function fillField(name, value, overwrite) {
+        const el = document.getElementById('id_' + name);
+        if (!el || value === undefined || value === null || value === '') return false;
+        if (!overwrite && el.value && el.value.trim() !== '') return false;
+        el.value = value;
+        el.classList.add('is-valid');
+        setTimeout(() => el.classList.remove('is-valid'), 2500);
+        return true;
     }
 
     function fetchBookData(isbn) {
         if (!isbn) return;
-        
         const originalText = fetchBtn.innerHTML;
-        fetchBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Pobieranie...';
+        fetchBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Szukam…';
         fetchBtn.disabled = true;
+        setStatus('info', `<div class="spinner-border spinner-border-sm text-primary flex-shrink-0"></div><div class="small">Przeszukuję e-ISBN, katalog Biblioteki Narodowej, Google Books i Open Library dla ISBN ${esc(isbn)}… To może potrwać do kilkunastu sekund.</div>`);
 
-        if (apiStatusBanner) {
-            apiStatusBanner.classList.remove('d-none');
-            apiStatusBanner.classList.add('d-flex');
-            apiStatusText.textContent = `Odpytywanie baz Biblioteki Narodowej, Google Books i Open Library dla ISBN: ${isbn}...`;
-        }
-
-        fetch(`/kolekcje/api/ksiazka/${encodeURIComponent(isbn)}/`)
-            .then(response => {
-                if (!response.ok) throw new Error('Nie znaleziono pozycji w bazach zewnętrznych.');
-                return response.json();
-            })
+        fetch(`/kolekcje/api/ksiazka/${encodeURIComponent(isbn)}/`, { credentials: 'same-origin' })
+            .then(r => { if (!r.ok) throw new Error('not found'); return r.json(); })
             .then(data => {
-                // Wypełnianie pól formularza
-                if (data.title && document.getElementById('id_title')) document.getElementById('id_title').value = data.title;
-                if (data.subtitle && document.getElementById('id_subtitle')) document.getElementById('id_subtitle').value = data.subtitle;
-                if (data.authors && document.getElementById('id_authors')) document.getElementById('id_authors').value = data.authors;
-                if (data.publisher && document.getElementById('id_publisher')) document.getElementById('id_publisher').value = data.publisher;
-                if (data.published_at && document.getElementById('id_published_at')) document.getElementById('id_published_at').value = data.published_at;
-                if (data.page_count && document.getElementById('id_page_count')) document.getElementById('id_page_count').value = data.page_count;
-                if (data.description && document.getElementById('id_description')) document.getElementById('id_description').value = data.description;
-                if (data.categories && document.getElementById('id_categories')) document.getElementById('id_categories').value = data.categories;
-                if (data.language && document.getElementById('id_language')) document.getElementById('id_language').value = data.language;
+                // Puste pola wypełniamy zawsze; zajęte — tylko tytuł/autorów, jeśli użytkownik ich nie zmieniał
+                const filled = [];
+                Object.keys(FIELD_LABELS).forEach(f => { if (fillField(f, data[f], false)) filled.push(FIELD_LABELS[f]); });
 
-                // Źródła danych
-                if (data.sources_used && data.sources_used.length > 0 && apiSourcesBadge && apiSourcesList) {
-                    apiSourcesList.innerHTML = data.sources_used.map(s => `<span class="badge bg-primary bg-opacity-10 text-primary border me-1">${s}</span>`).join('');
+                if (apiSourcesBadge && apiSourcesList) {
+                    apiSourcesList.innerHTML = (data.sources_used || []).map(s => `<span class="badge bg-primary bg-opacity-10 text-primary border me-1">${esc(s)}</span>`).join('') || '<span class="text-muted">—</span>';
+                    if (apiFilledInfo) apiFilledInfo.textContent = filled.length ? `Uzupełniono: ${filled.join(', ')}.` : 'Wszystkie pola były już wypełnione — nic nie nadpisano.';
                     apiSourcesBadge.classList.remove('d-none');
                 }
 
-                // Obsługa okładki
-                if (data.cover_url) {
-                    showCoverPreview(data.cover_url);
-                }
+                renderCandidates(data.cover_candidates || []);
+                if (data.cover_url && !(imageInput && imageInput.files && imageInput.files.length)) showCoverPreview(data.cover_url);
 
-                if (apiStatusBanner) {
-                    apiStatusBanner.classList.remove('alert-info');
-                    apiStatusBanner.classList.add('alert-success');
-                    apiStatusBanner.innerHTML = `<i class="bi bi-check-circle-fill text-success fs-5"></i> <div>Pomyślnie pobrano dane książki! ${data.cover_url ? 'Okładka została znaleziona.' : 'Brak okładki w bazach.'}</div>`;
-                    setTimeout(() => { apiStatusBanner.classList.add('d-none'); }, 4000);
-                }
-
-                isbnInput.style.backgroundColor = 'var(--bs-success-bg-subtle)';
-                setTimeout(() => { isbnInput.style.backgroundColor = ''; }, 1500);
+                const coverMsg = data.cover_url
+                    ? ((data.cover_candidates || []).length > 1 ? `Znaleziono ${data.cover_candidates.length} okładki do wyboru.` : 'Znaleziono okładkę.')
+                    : 'Okładki nie ma w bazach — możesz zrobić zdjęcie okładki telefonem.';
+                setStatus('success', `<i class="bi bi-check-circle-fill text-success fs-5"></i><div class="small">Pobrano dane książki. ${coverMsg}</div>`);
+                setTimeout(() => apiStatusBanner && apiStatusBanner.classList.add('d-none'), 6000);
             })
-            .catch(error => {
-                console.error(error);
-                if (apiStatusBanner) {
-                    apiStatusBanner.classList.remove('alert-info');
-                    apiStatusBanner.classList.add('alert-warning');
-                    apiStatusBanner.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i> <div>Nie znaleziono danych w bazach zewnętrznych dla podanego ISBN. Możesz uzupełnić dane ręcznie.</div>`;
-                }
+            .catch(() => {
+                setStatus('warning', '<i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i><div class="small">Nie znaleziono tej książki w bazach. Sprawdź numer ISBN albo uzupełnij dane ręcznie i zrób zdjęcie okładki.</div>');
             })
-            .finally(() => {
-                fetchBtn.innerHTML = originalText;
-                fetchBtn.disabled = false;
-            });
+            .finally(() => { fetchBtn.innerHTML = originalText; fetchBtn.disabled = false; });
     }
 
     if (fetchBtn && isbnInput) {
-        fetchBtn.addEventListener('click', function() {
+        fetchBtn.addEventListener('click', function () {
             const isbn = isbnInput.value.trim();
-            if (!isbn) {
-                alert('Wpisz najpierw numer ISBN.');
+            if (!isbn) { isbnInput.focus(); isbnInput.classList.add('is-invalid'); setTimeout(() => isbnInput.classList.remove('is-invalid'), 1500); return; }
+            fetchBookData(isbn);
+        });
+        isbnInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fetchBtn.click(); } });
+    }
+
+    // --- Skaner kodu kreskowego (EAN-13 / ISBN) ---
+    function normalizeIsbn(text) {
+        const digits = String(text || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+        if (digits.length === 13 && (digits.startsWith('978') || digits.startsWith('979'))) return digits;
+        if (digits.length === 10) return digits;
+        return null;
+    }
+
+    if (scanBtn && scannerModalEl && isbnInput && window.Html5Qrcode) {
+        const scannerModal = new bootstrap.Modal(scannerModalEl);
+        const hint = document.getElementById('scannerHint');
+        const photoInput = document.getElementById('scanFromPhotoInput');
+        const formats = [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A];
+        let qr = null;
+        let done = false;
+
+        function accept(text) {
+            const isbn = normalizeIsbn(text);
+            if (!isbn) { if (hint) hint.textContent = `Odczytano „${text}”, ale to nie jest numer ISBN książki (powinien zaczynać się od 978/979).`; return false; }
+            if (done) return true;
+            done = true;
+            if (navigator.vibrate) navigator.vibrate(80);
+            isbnInput.value = isbn;
+            scannerModal.hide();
+            fetchBookData(isbn);
+            return true;
+        }
+
+        function stopCamera() {
+            if (qr && qr.isScanning) return qr.stop().catch(() => {}).then(() => { try { qr.clear(); } catch (e) {} });
+            return Promise.resolve();
+        }
+
+        scanBtn.addEventListener('click', () => { done = false; scannerModal.show(); });
+
+        scannerModalEl.addEventListener('shown.bs.modal', () => {
+            if (hint) hint.textContent = 'Skieruj aparat na kod kreskowy z tyłu książki (zaczyna się od 978 lub 979).';
+            qr = new Html5Qrcode('reader', { formatsToSupport: formats, useBarCodeDetectorIfSupported: true, verbose: false });
+            if (!window.isSecureContext || !navigator.mediaDevices) {
+                if (hint) hint.textContent = 'Podgląd z aparatu wymaga połączenia HTTPS. Użyj przycisku „Zeskanuj ze zdjęcia” — zrób zdjęcie kodu kreskowego.';
                 return;
             }
-            fetchBookData(isbn);
+            qr.start({ facingMode: 'environment' },
+                     { fps: 12, qrbox: (w, h) => ({ width: Math.min(w * 0.9, 340), height: Math.min(h * 0.45, 150) }), aspectRatio: 1.6 },
+                     text => { if (accept(text)) stopCamera(); },
+                     () => {})
+              .catch(() => { if (hint) hint.textContent = 'Nie udało się włączyć aparatu (brak uprawnień?). Użyj przycisku „Zeskanuj ze zdjęcia”.'; });
+        });
+
+        scannerModalEl.addEventListener('hidden.bs.modal', () => { stopCamera(); });
+
+        if (photoInput) {
+            photoInput.addEventListener('change', () => {
+                const file = photoInput.files && photoInput.files[0];
+                if (!file) return;
+                if (hint) hint.textContent = 'Odczytuję kod ze zdjęcia…';
+                stopCamera().then(() => {
+                    const reader = qr || new Html5Qrcode('reader', { formatsToSupport: formats, useBarCodeDetectorIfSupported: true, verbose: false });
+                    reader.scanFile(file, false)
+                        .then(text => accept(text))
+                        .catch(() => { if (hint) hint.textContent = 'Nie znaleziono kodu na zdjęciu. Zrób zdjęcie z bliska, ostre i równo, z całym kodem w kadrze.'; })
+                        .finally(() => { photoInput.value = ''; });
+                });
+            });
+        }
+    }
+
+    // --- Zdjęcie okładki aparatem + kadrowanie ---
+    const coverPhotoBtn = document.getElementById('coverPhotoBtn');
+    const coverPhotoInput = document.getElementById('coverPhotoInput');
+    const cropModalEl = document.getElementById('cropModal');
+    if (coverPhotoBtn && coverPhotoInput && cropModalEl && imageInput && window.Cropper) {
+        const cropModal = new bootstrap.Modal(cropModalEl);
+        const cropImg = document.getElementById('cropImage');
+        let cropper = null;
+        let objectUrl = null;
+
+        coverPhotoBtn.addEventListener('click', () => coverPhotoInput.click());
+        coverPhotoInput.addEventListener('change', () => {
+            const file = coverPhotoInput.files && coverPhotoInput.files[0];
+            if (!file) return;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = URL.createObjectURL(file);
+            cropImg.src = objectUrl;
+            cropModal.show();
+        });
+        cropModalEl.addEventListener('shown.bs.modal', () => {
+            if (cropper) cropper.destroy();
+            cropper = new Cropper(cropImg, { aspectRatio: 2 / 3, viewMode: 1, autoCropArea: 0.92, background: false, responsive: true });
+        });
+        cropModalEl.addEventListener('hidden.bs.modal', () => { if (cropper) { cropper.destroy(); cropper = null; } coverPhotoInput.value = ''; });
+        cropModalEl.querySelectorAll('[data-crop-rotate]').forEach(b => b.addEventListener('click', () => cropper && cropper.rotate(parseInt(b.dataset.cropRotate, 10))));
+        cropModalEl.querySelectorAll('[data-crop-ratio]').forEach(b => b.addEventListener('click', () => cropper && cropper.setAspectRatio(parseFloat(b.dataset.cropRatio))));
+
+        document.getElementById('cropConfirmBtn').addEventListener('click', () => {
+            if (!cropper) return;
+            const canvas = cropper.getCroppedCanvas({ maxWidth: 1400, maxHeight: 2100, imageSmoothingQuality: 'high' });
+            canvas.toBlob(blob => {
+                const file = new File([blob], `okladka_${Date.now()}.jpg`, { type: 'image/jpeg' });
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                imageInput.files = dt.files;
+                if (coverUrlInput) coverUrlInput.value = '';
+                coverPreviewImg.src = canvas.toDataURL('image/jpeg', 0.8);
+                coverPreviewContainer.classList.remove('d-none');
+                if (candidatesWrap) candidatesWrap.classList.add('d-none');
+                cropModal.hide();
+            }, 'image/jpeg', 0.88);
         });
     }
 
-    // Obsługa skanera Html5Qrcode
-    if (scanBtn && scannerModalEl && isbnInput) {
-        const scannerModal = new bootstrap.Modal(scannerModalEl);
-
-        scanBtn.addEventListener('click', function() {
-            scannerModal.show();
-            
-            html5QrcodeScanner = new Html5QrcodeScanner(
-                "reader", 
-                { fps: 10, qrbox: {width: 260, height: 120} },
-                false
-            );
-            
-            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-        });
-
-        function onScanSuccess(decodedText) {
-            isbnInput.value = decodedText;
-            
-            if (html5QrcodeScanner) {
-                html5QrcodeScanner.clear();
-            }
-            scannerModal.hide();
-            fetchBookData(decodedText);
-        }
-
-        function onScanFailure(error) {
-        }
-
-        scannerModalEl.addEventListener('hidden.bs.modal', function () {
-            if (html5QrcodeScanner) {
-                html5QrcodeScanner.clear().catch(error => console.error("Blad skanera", error));
-                html5QrcodeScanner = null;
-            }
+    // Ręcznie wybrany plik okładki ma pierwszeństwo przed linkiem z bazy
+    if (imageInput) {
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files && imageInput.files[0];
+            if (!file) return;
+            if (coverUrlInput) coverUrlInput.value = '';
+            coverPreviewImg.src = URL.createObjectURL(file);
+            coverPreviewContainer.classList.remove('d-none');
         });
     }
 });

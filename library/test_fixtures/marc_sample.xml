@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resp><bibs><bib><marc>
+<record xmlns="http://www.loc.gov/MARC21/slim">
+  <leader>01234nam a2200301 i 4500</leader>
+  <controlfield tag="008">140512s2014    pl a          000 1 pol d</controlfield>
+  <datafield tag="020" ind1=" " ind2=" "><subfield code="a">9788375780635</subfield><subfield code="q">(oprawa miękka)</subfield></datafield>
+  <datafield tag="100" ind1="1" ind2=" "><subfield code="a">Sapkowski, Andrzej</subfield><subfield code="d">(1948- ).</subfield><subfield code="e">Autor</subfield></datafield>
+  <datafield tag="245" ind1="1" ind2="0"><subfield code="a">Ostatnie życzenie /</subfield><subfield code="c">Andrzej Sapkowski.</subfield></datafield>
+  <datafield tag="250" ind1=" " ind2=" "><subfield code="a">Wydanie 3.</subfield></datafield>
+  <datafield tag="264" ind1=" " ind2="1"><subfield code="a">Warszawa :</subfield><subfield code="b">SuperNowa,</subfield><subfield code="c">2014.</subfield></datafield>
+  <datafield tag="300" ind1=" " ind2=" "><subfield code="a">332, [4] strony ;</subfield><subfield code="c">21 cm.</subfield></datafield>
+  <datafield tag="490" ind1="1" ind2=" "><subfield code="a">Saga o wiedźminie ;</subfield><subfield code="v">1</subfield></datafield>
+  <datafield tag="655" ind1=" " ind2="4"><subfield code="a">Fantastyka</subfield></datafield>
+  <datafield tag="655" ind1=" " ind2="4"><subfield code="a">Opowiadania</subfield></datafield>
+  <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Nowak, Anna</subfield><subfield code="e">Tłumaczenie</subfield></datafield>
+  <datafield tag="700" ind1="1" ind2=" "><subfield code="a">Wiśniewski, Piotr</subfield><subfield code="e">Ilustracje</subfield></datafield>
+</record>
+</marc></bib></bibs></resp>
