@@ -1,0 +1,45 @@
+{% extends 'library/base.html' %}
+{% block title %}Albumy z Immicha{% endblock %}
+{% block content %}
+<div class="coll-header acc-gallery">
+    <div>
+        <div class="eyebrow"><i class="bi bi-images me-1"></i>Galeria · Immich</div>
+        <h1 class="coll-title">Albumy z Immicha</h1>
+    </div>
+    <a href="{% url 'portfolio_gallery' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Galeria w aplikacji</a>
+</div>
+
+{% if not configured %}
+    <div class="empty-state acc-gallery">
+        <i class="bi bi-plug"></i>
+        <h5>Połącz z Immichem</h5>
+        <p class="mb-2">Dopisz do pliku <code>.env</code> aplikacji i zrestartuj ją:</p>
+        <pre class="text-start d-inline-block small bg-body-secondary p-3 rounded">IMMICH_URL=http://127.0.0.1:2283
+IMMICH_API_KEY=klucz-z-immicha
+# opcjonalnie tylko wybrane albumy:
+# IMMICH_ALBUMS=id-albumu-1,id-albumu-2</pre>
+        <p class="small mb-0">Klucz utworzysz w Immichu: Ustawienia konta → Klucze API. Wystarczą uprawnienia do odczytu albumów i zdjęć.</p>
+    </div>
+{% elif error %}
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+{% else %}
+    <div class="coll-grid">
+        {% for a in albums %}
+            <a href="{% url 'immich_album' a.id %}" class="coll-tile acc-gallery">
+                <div class="coll-tile-media">
+                    {% if a.cover %}<img src="{% url 'immich_asset' a.cover 'thumbnail' %}" alt="" loading="lazy">{% else %}<span class="coll-icon"><i class="bi bi-images"></i></span>{% endif %}
+                </div>
+                <div class="coll-tile-body">
+                    <div>
+                        <div class="coll-tile-name">{{ a.name }}</div>
+                        <div class="coll-tile-meta">{% if a.start %}{{ a.start }}{% if a.end and a.end != a.start %} – {{ a.end }}{% endif %}{% endif %}</div>
+                    </div>
+                    <div class="coll-tile-count">{{ a.count }}</div>
+                </div>
+            </a>
+        {% empty %}
+            <div class="empty-state"><i class="bi bi-images"></i>Brak albumów do pokazania.</div>
+        {% endfor %}
+    </div>
+{% endif %}
+{% endblock %}

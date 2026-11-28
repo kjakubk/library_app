@@ -407,3 +407,20 @@ class CVVersion(models.Model):
     def regenerate_token(self):
         self.public_token = _new_cv_token()
 
+
+
+class UserTwoFactor(models.Model):
+    """Logowanie dwuskładnikowe (kody TOTP z aplikacji w telefonie) dla konta użytkownika."""
+    user = models.OneToOneField('auth.User', on_delete=models.CASCADE, related_name='two_factor')
+    secret = models.CharField(max_length=64)
+    enabled = models.BooleanField(default=False)
+    last_step = models.BigIntegerField(null=True, blank=True)
+    recovery_hashes = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Logowanie dwuskładnikowe"
+        verbose_name_plural = "Logowanie dwuskładnikowe"
+
+    def __str__(self):
+        return f'2FA: {self.user} ({"włączone" if self.enabled else "wyłączone"})'

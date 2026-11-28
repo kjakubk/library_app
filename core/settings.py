@@ -214,6 +214,33 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
     SESSION_COOKIE_HTTPONLY = True
 
+# Pamięć podręczna w plikach — wspólna dla wszystkich procesów gunicorna
+# (potrzebna m.in. do liczenia nieudanych prób logowania między procesami)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.getenv('CACHE_DIR', str(BASE_DIR / '.cache')),
+        'TIMEOUT': 300,
+    }
+}
+# Testy (manage.py test) dostają własną pamięć — nie mieszają się z działającą aplikacją
+import sys as _sys
+if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+
+# Kopia zapasowa do Nextclouda (WebDAV) — komenda: python manage.py backup_nextcloud
+NEXTCLOUD_URL = os.getenv('NEXTCLOUD_URL', '').rstrip('/')
+NEXTCLOUD_USER = os.getenv('NEXTCLOUD_USER', '')
+NEXTCLOUD_APP_PASSWORD = os.getenv('NEXTCLOUD_APP_PASSWORD', '')
+NEXTCLOUD_BACKUP_DIR = os.getenv('NEXTCLOUD_BACKUP_DIR', 'Kopie/Gabinet')
+NEXTCLOUD_BACKUP_KEEP = int(os.getenv('NEXTCLOUD_BACKUP_KEEP', '14'))
+
+# Galeria z Immicha — adres serwera Immich (np. http://127.0.0.1:2283) i klucz API (tylko do odczytu)
+IMMICH_URL = os.getenv('IMMICH_URL', '').rstrip('/')
+IMMICH_API_KEY = os.getenv('IMMICH_API_KEY', '')
+# Opcjonalnie: identyfikatory albumów widocznych w aplikacji, rozdzielone przecinkami (puste = wszystkie)
+IMMICH_ALBUMS = [a.strip() for a in os.getenv('IMMICH_ALBUMS', '').split(',') if a.strip()]
+
 # Upload limits (dla masowych importów wyciągów bankowych z tysiącami transakcji)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 100000
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50 MB

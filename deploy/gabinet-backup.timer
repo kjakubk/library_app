@@ -1,0 +1,10 @@
+[Unit]
+Description=Codzienna kopia zapasowa Gabinetu (3:30 w nocy)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

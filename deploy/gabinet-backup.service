@@ -1,0 +1,11 @@
+# Kopia zapasowa aplikacji do Nextclouda — uruchamiana przez gabinet-backup.timer
+# Instalacja: sudo cp deploy/gabinet-backup.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now gabinet-backup.timer
+[Unit]
+Description=Kopia zapasowa Gabinetu do Nextclouda
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=kpcznsk
+WorkingDirectory=/var/www/library_app
+ExecStart=/var/www/library_app/venv/bin/python manage.py backup_nextcloud

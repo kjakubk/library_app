@@ -41,6 +41,8 @@ urlpatterns = [
     path('cv/p/<str:token>/pdf/', views_cv.cv_public_pdf, name='cv_public_pdf'),
     path('galeria/', include('portfolio.urls')),
     path('logowanie/', portfolio_views.login_view, name='login'),
+    path('logowanie/kod/', portfolio_views.login_code_view, name='login_code'),
+    path('konto/bezpieczenstwo/', portfolio_views.security_view, name='security'),
     path('wyloguj/', portfolio_views.logout_view, name='logout'),
     path('uzytkownicy/', portfolio_views.user_list_view, name='user_list'),
     path('uzytkownicy/dodaj/', portfolio_views.user_create_view, name='user_create'),

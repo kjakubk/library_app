@@ -275,42 +275,172 @@ def update_photo_order(request):
 
 
 
+def _is_whitelisted(user):
+    whitelist = getattr(settings, 'AUTH_WHITELIST', [])
+    return (
+        user.is_superuser
+        or user.is_staff
+        or (user.username and user.username.lower() in whitelist)
+        or (user.email and user.email.lower() in whitelist)
+    )
+
+
 def login_view(request):
-    """Widok logowania użytkownika z weryfikacją whitelisty."""
+    """
+    Logowanie: whitelist, blokada po 5 nieudanych próbach (15 min) i — jeśli włączone —
+    drugi krok z kodem z aplikacji uwierzytelniającej.
+    """
+    from .security import client_ip, lockout_remaining, register_failure, reset_failures
+
     if request.user.is_authenticated:
         return redirect('home')
-        
+
+    ip = client_ip(request)
     if request.method == 'POST':
+        username = (request.POST.get('username') or '').strip()
+        remaining = lockout_remaining(username, ip)
+        if remaining:
+            messages.error(request, f'Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za {remaining // 60 + 1} min.')
+            return render(request, 'portfolio/login.html', {'form': LoginForm()}, status=429)
+
         form = LoginForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
-            
-            # --- WERYFIKACJA WHITELISTY ---
-            whitelist = getattr(settings, 'AUTH_WHITELIST', [])
-            is_whitelisted = (
-                user.is_superuser
-                or user.is_staff
-                or (user.username and user.username.lower() in whitelist)
-                or (user.email and user.email.lower() in whitelist)
-            )
-
-            if not is_whitelisted:
+            if not _is_whitelisted(user):
                 messages.error(
-                    request, 
+                    request,
                     f'Odmowa dostępu: Konto "{user.username}" nie znajduje się na liście dozwolonych użytkowników (whitelist). Skontaktuj się z administratorem.'
                 )
                 return render(request, 'portfolio/login.html', {'form': form})
 
-            # Pomyślne logowanie
+            reset_failures(username, ip)
+            two_factor = getattr(user, 'two_factor', None)
+            if two_factor and two_factor.enabled:
+                # Drugi krok: zapamiętujemy użytkownika w sesji i prosimy o kod
+                request.session['pending_2fa_user'] = user.pk
+                request.session['pending_2fa_backend'] = user.backend
+                request.session['pending_2fa_next'] = safe_next_url(request, '')
+                request.session.set_expiry(600)
+                return redirect('login_code')
+
             login(request, user)
-            messages.success(request, f'Witaj w Data Hubie, {user.username}!')
+            request.session.set_expiry(None)
+            messages.success(request, f'Witaj, {user.username}!')
             return redirect(safe_next_url(request, 'home'))
         else:
+            register_failure(username, ip)
             messages.error(request, 'Niepoprawna nazwa użytkownika lub hasło.')
     else:
         form = LoginForm()
-        
+
     return render(request, 'portfolio/login.html', {'form': form})
+
+
+def login_code_view(request):
+    """Drugi krok logowania: kod z aplikacji uwierzytelniającej albo kod zapasowy."""
+    from .models import UserTwoFactor
+    from .security import client_ip, hash_recovery_code, lockout_remaining, register_failure, reset_failures, verify_totp
+
+    user_id = request.session.get('pending_2fa_user')
+    if not user_id:
+        return redirect('login')
+    two_factor = UserTwoFactor.objects.filter(user_id=user_id, enabled=True).select_related('user').first()
+    if not two_factor:
+        request.session.flush()
+        return redirect('login')
+
+    user = two_factor.user
+    ip = client_ip(request)
+    if request.method == 'POST':
+        remaining = lockout_remaining(user.username, ip)
+        if remaining:
+            messages.error(request, f'Zbyt wiele błędnych kodów. Spróbuj ponownie za {remaining // 60 + 1} min.')
+            return render(request, 'portfolio/login_code.html', status=429)
+
+        code = (request.POST.get('code') or '').strip()
+        ok = False
+        step = verify_totp(two_factor.secret, code, last_step=two_factor.last_step)
+        if step is not None:
+            two_factor.last_step = step
+            two_factor.save(update_fields=['last_step'])
+            ok = True
+        else:
+            hashed = hash_recovery_code(code)
+            if hashed in (two_factor.recovery_hashes or []):
+                two_factor.recovery_hashes = [h for h in two_factor.recovery_hashes if h != hashed]
+                two_factor.save(update_fields=['recovery_hashes'])
+                ok = True
+                messages.warning(request, f'Użyto kodu zapasowego. Zostało ich {len(two_factor.recovery_hashes)}.')
+
+        if ok:
+            backend = request.session.get('pending_2fa_backend')
+            next_url = request.session.get('pending_2fa_next') or 'home'
+            for key in ('pending_2fa_user', 'pending_2fa_backend', 'pending_2fa_next'):
+                request.session.pop(key, None)
+            reset_failures(user.username, ip)
+            login(request, user, backend=backend)
+            request.session.set_expiry(None)
+            messages.success(request, f'Witaj, {user.username}!')
+            return redirect(next_url)
+
+        register_failure(user.username, ip)
+        messages.error(request, 'Nieprawidłowy kod. Sprawdź, czy zegar w telefonie jest ustawiony automatycznie.')
+
+    return render(request, 'portfolio/login_code.html')
+
+
+@login_required
+def security_view(request):
+    """Ustawienia bezpieczeństwa konta: włączanie/wyłączanie logowania dwuskładnikowego, kody zapasowe."""
+    from .models import UserTwoFactor
+    from .security import new_recovery_codes, new_secret, provisioning_uri, verify_totp
+
+    two_factor = UserTwoFactor.objects.filter(user=request.user).first()
+    recovery_codes = None
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        code = request.POST.get('code', '')
+
+        if action == 'start':
+            two_factor, _ = UserTwoFactor.objects.update_or_create(
+                user=request.user, defaults={'secret': new_secret(), 'enabled': False, 'last_step': None, 'recovery_hashes': []})
+        elif action == 'confirm' and two_factor and not two_factor.enabled:
+            step = verify_totp(two_factor.secret, code)
+            if step is None:
+                messages.error(request, 'Kod się nie zgadza. Zeskanuj kod QR jeszcze raz i wpisz aktualny kod z aplikacji.')
+            else:
+                recovery_codes, hashes = new_recovery_codes()
+                two_factor.enabled = True
+                two_factor.last_step = step
+                two_factor.recovery_hashes = hashes
+                two_factor.save()
+                messages.success(request, 'Logowanie dwuskładnikowe jest włączone. Zapisz kody zapasowe poniżej!')
+        elif action == 'recovery' and two_factor and two_factor.enabled:
+            if verify_totp(two_factor.secret, code) is None:
+                messages.error(request, 'Aby wygenerować nowe kody zapasowe, podaj aktualny kod z aplikacji.')
+            else:
+                recovery_codes, hashes = new_recovery_codes()
+                two_factor.recovery_hashes = hashes
+                two_factor.save(update_fields=['recovery_hashes'])
+                messages.success(request, 'Wygenerowano nowe kody zapasowe. Stare przestały działać.')
+        elif action == 'disable' and two_factor:
+            if two_factor.enabled and verify_totp(two_factor.secret, code) is None:
+                messages.error(request, 'Aby wyłączyć logowanie dwuskładnikowe, podaj aktualny kod z aplikacji.')
+            else:
+                two_factor.delete()
+                two_factor = None
+                messages.info(request, 'Logowanie dwuskładnikowe zostało wyłączone.')
+        if recovery_codes is None:
+            return redirect('security')
+
+    context = {'two_factor': two_factor, 'recovery_codes': recovery_codes}
+    if two_factor and not two_factor.enabled:
+        context['otp_uri'] = provisioning_uri(two_factor.secret, request.user.username)
+        context['secret_grouped'] = ' '.join(two_factor.secret[i:i + 4] for i in range(0, len(two_factor.secret), 4))
+    if two_factor and two_factor.enabled:
+        context['recovery_left'] = len(two_factor.recovery_hashes or [])
+    return render(request, 'portfolio/security.html', context)
 
 
 def logout_view(request):
@@ -419,65 +549,18 @@ def user_change_password_view(request, pk):
 
 @login_required
 def download_backup_zip(request):
-    """Generuje i pobiera pełne archiwum ZIP zawierające bazę danych SQLite, zrzut JSON oraz folder ze zdjęciami (media/)."""
+    """Pobranie pełnej kopii zapasowej (baza, zrzut JSON, zdjęcia) — tylko administrator."""
+    import tempfile
+    from django.http import FileResponse
+    from .backup import backup_filename, write_backup_zip
+
     if not request.user.is_superuser and not request.user.is_staff:
         messages.error(request, 'Tylko administrator może pobrać kopię zapasową bazy danych!')
         return redirect('home')
 
-    # Archiwum budujemy w pliku tymczasowym (a nie w RAM), żeby duży folder media/ nie zapchał pamięci serwera
-    import tempfile
-    from django.http import FileResponse
-    zip_buffer = tempfile.TemporaryFile()
-    now_str = datetime.now().strftime('%Y%m%d_%H%M%S')
+    # Archiwum w pliku tymczasowym (a nie w RAM), żeby duży folder media/ nie zapchał pamięci serwera
+    tmp = tempfile.TemporaryFile()
+    write_backup_zip(tmp, generated_by=request.user.username)
+    tmp.seek(0)
+    return FileResponse(tmp, as_attachment=True, filename=backup_filename(), content_type='application/zip')
 
-    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-        # 1. Plik bazy SQLite
-        sqlite_path = settings.BASE_DIR / 'db.sqlite3'
-        if os.path.exists(sqlite_path):
-            zip_file.write(sqlite_path, arcname='db.sqlite3')
-
-        # 2. Zrzut JSON modeli kolekcji i użytkowników (uniwersalny do Postgresa, SQLite, MySQL)
-        try:
-            json_dump_buffer = io.StringIO()
-            call_command(
-                'dumpdata',
-                'library', 'portfolio', 'budget', 'auth.User',
-                '--natural-foreign',
-                '--natural-primary',
-                stdout=json_dump_buffer
-            )
-            zip_file.writestr('database_dump.json', json_dump_buffer.getvalue().encode('utf-8'))
-        except Exception as e:
-            zip_file.writestr('dump_error.txt', f'Błąd podczas generowania dumpdata: {e}')
-
-        # 3. Cały katalog media/ (wszystkie zdjęcia)
-        media_root = settings.MEDIA_ROOT
-        if os.path.exists(media_root):
-            for root, dirs, files in os.walk(media_root):
-                for file in files:
-                    file_path = os.path.join(root, file)
-                    arc_name = os.path.relpath(file_path, settings.BASE_DIR)
-                    zip_file.write(file_path, arcname=arc_name)
-
-        # 4. Plik informacyjny manifest
-        manifest_content = f"""KOPIA ZAPASOWA APLIKACJI KOLEKCJI
-Data utworzenia: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-Wygenerowano przez: {request.user.username}
-
-Zawartość archiwum:
-1. db.sqlite3 - bezpośredni plik bazy danych SQLite
-2. database_dump.json - uniwersalny zrzut wszystkich tabel i relacji
-3. media/ - wszystkie wgrane zdjęcia porcelany, książek, okładek, galerii
-
-Jak przywrócić w razie potrzeby:
-- Wypakuj plik db.sqlite3 oraz katalog media/ do głównego folderu aplikacji na nowym serwerze.
-"""
-        zip_file.writestr('MANIFEST_BACKUP.txt', manifest_content.encode('utf-8'))
-
-    zip_buffer.seek(0)
-    return FileResponse(
-        zip_buffer,
-        as_attachment=True,
-        filename=f'kolekcja_backup_{now_str}.zip',
-        content_type='application/zip',
-    )

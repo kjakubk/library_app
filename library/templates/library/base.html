@@ -67,12 +67,14 @@
 
         <div class="nav-section">Portfolio</div>
         <div class="acc-gallery">
-            <a href="{% url 'portfolio_gallery' %}" class="nav-link-app {% if '/galeria/' in request.path %}active{% endif %}"><i class="bi bi-images"></i> Galeria zdjęć</a>
+            <a href="{% url 'portfolio_gallery' %}" class="nav-link-app {% if '/galeria/' in request.path and '/immich/' not in request.path %}active{% endif %}"><i class="bi bi-images"></i> Galeria zdjęć</a>
+            <a href="{% url 'immich_albums' %}" class="nav-link-app {% if '/galeria/immich/' in request.path %}active{% endif %}"><i class="bi bi-cloud-arrow-down"></i> Albumy z Immicha</a>
             <a href="{% url 'cv_view' %}" class="nav-link-app {% if '/cv/' in request.path %}active{% endif %}"><i class="bi bi-person-vcard"></i> Moje CV</a>
         </div>
 
+        <div class="nav-section">System</div>
+        <a href="{% url 'security' %}" class="nav-link-app {% if '/konto/bezpieczenstwo' in request.path %}active{% endif %}"><i class="bi bi-shield-lock"></i> Bezpieczeństwo</a>
         {% if user.is_superuser or user.is_staff %}
-            <div class="nav-section">System</div>
             {% if user.is_superuser %}
                 <a href="{% url 'user_list' %}" class="nav-link-app {% if 'uzytkownicy' in request.path %}active{% endif %}"><i class="bi bi-people"></i> Użytkownicy</a>
             {% endif %}
