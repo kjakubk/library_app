@@ -12,9 +12,9 @@
         <div class="card-header bg-body border-bottom px-4 py-3">
             <h4 class="mb-0 fw-bold text-body d-flex align-items-center gap-2">
                 {% if is_edit %}
-                    ✏️ Edytuj grę: <span class="text-primary">{{ item.title }}</span>
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj grę: <span class="text-primary">{{ item.title }}</span>
                 {% else %}
-                    ☁️ Dodaj grę cyfrową
+                    <i class="bi bi-cloud" aria-hidden="true"></i> Dodaj grę cyfrową
                 {% endif %}
             </h4>
         </div>
@@ -28,7 +28,7 @@
                     <label class="form-label fw-medium text-body">Tytuł gry</label>
                     <div class="input-group">
                         {{ form.title }}
-                        <button class="btn btn-outline-primary" type="button" onclick="openRawgModal()" title="Wyszukaj grę w bazie RAWG">🔍 Szukaj (RAWG)</button>
+                        <button class="btn btn-outline-primary" type="button" onclick="openRawgModal()" title="Wyszukaj grę w bazie RAWG"><i class="bi bi-search" aria-hidden="true"></i> Szukaj (RAWG)</button>
                     </div>
                 </div>
                 <div class="col-md-6">
@@ -60,7 +60,7 @@
                 <!-- Sekcja Zdjęć -->
                 <div class="col-12 mt-2">
                     <hr class="border-secondary border-opacity-25">
-                    <h6 class="fw-bold text-body mb-3">📸 Okładka / Zrzut ekranu</h6>
+                    <h6 class="fw-bold text-body mb-3"><i class="bi bi-camera" aria-hidden="true"></i> Okładka / Zrzut ekranu</h6>
                 </div>
 
                 <div class="col-md-6">
@@ -78,7 +78,7 @@
                     <div>
                         {% if is_edit %}
                             <button type="button" class="btn btn-outline-danger rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                                🗑️ Usuń grę
+                                <i class="bi bi-trash3" aria-hidden="true"></i> Usuń grę
                             </button>
                         {% endif %}
                     </div>

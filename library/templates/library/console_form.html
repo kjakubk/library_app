@@ -12,9 +12,9 @@
         <div class="card-header bg-body border-bottom px-4 py-3">
             <h4 class="mb-0 fw-bold text-body d-flex align-items-center gap-2">
                 {% if item %}
-                    ✏️ Edytuj: <span class="text-primary">{{ item.name }}</span>
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj: <span class="text-primary">{{ item.name }}</span>
                 {% else %}
-                    🕹️ Dodaj konsolę lub akcesorium
+                    <i class="bi bi-joystick" aria-hidden="true"></i> Dodaj konsolę lub akcesorium
                 {% endif %}
             </h4>
         </div>
@@ -53,7 +53,7 @@
                 <div class="col-12 mt-2">
                     <hr class="border-secondary border-opacity-25">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="fw-bold text-body mb-0">📸 Zdjęcie konsoli / akcesorium</h6>
+                        <h6 class="fw-bold text-body mb-0"><i class="bi bi-camera" aria-hidden="true"></i> Zdjęcie konsoli / akcesorium</h6>
                         <span class="badge bg-body-secondary text-muted border px-2.5 py-1 rounded-pill small">Obsługa kamery na żywo i telefonu</span>
                     </div>
                 </div>
@@ -77,13 +77,13 @@
                         <!-- Przyciski akcji -->
                         <div class="d-flex gap-2 justify-content-center flex-wrap mt-2">
                             <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm d-flex align-items-center gap-1" onclick="openCameraModal('id_image', 'preview_image', 'preview_image_wrapper', 'empty_image_placeholder')">
-                                📸 Zrób zdjęcie aparatem
+                                <i class="bi bi-camera" aria-hidden="true"></i> Zrób zdjęcie aparatem
                             </button>
                             <!-- Natywny aparat mobilny (fallback dla połączeń HTTP / telefonów) -->
                             <input type="file" name="image_camera_capture" id="id_image_camera" accept="image/*" capture="environment" class="d-none" onchange="handleFileInputChange(this, 'preview_image', 'preview_image_wrapper', 'empty_image_placeholder', 'id_image')">
                             
                             <label class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-medium d-flex align-items-center gap-1 mb-0" style="cursor: pointer;">
-                                📁 Z galerii / pliku
+                                <i class="bi bi-folder2-open" aria-hidden="true"></i> Z galerii / pliku
                                 <input type="file" name="image" id="id_image" accept="image/*" class="d-none" onchange="handleFileInputChange(this, 'preview_image', 'preview_image_wrapper', 'empty_image_placeholder')">
                             </label>
                         </div>
@@ -94,7 +94,7 @@
                     <div>
                         {% if item %}
                             <button type="button" class="btn btn-outline-danger rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                                🗑️ Usuń
+                                <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
                             </button>
                         {% endif %}
                     </div>
@@ -116,7 +116,7 @@
         <div class="modal-content bg-body border rounded-4 shadow overflow-hidden">
             <div class="modal-header border-bottom py-3 px-4">
                 <h5 class="modal-title fw-bold text-body d-flex align-items-center gap-2">
-                    📸 Aparat fotograficzny
+                    <i class="bi bi-camera" aria-hidden="true"></i> Aparat fotograficzny
                 </h5>
                 <button type="button" class="btn-close shadow-none" onclick="closeCameraModal()" aria-label="Close"></button>
             </div>
@@ -144,7 +144,7 @@
                 <div>
                     <!-- Przełącznik kamery przód / tył -->
                     <button type="button" id="switchCameraBtn" class="btn btn-outline-secondary rounded-pill px-3 btn-sm d-none" onclick="switchCamera()">
-                        🔄 Przełącz aparat
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Przełącz aparat
                     </button>
                 </div>
 
@@ -153,17 +153,17 @@
                     <div id="captureControls" class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary rounded-pill px-4" onclick="closeCameraModal()">Anuluj</button>
                         <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm" onclick="snapPhoto()">
-                            📸 Zrób zdjęcie
+                            <i class="bi bi-camera" aria-hidden="true"></i> Zrób zdjęcie
                         </button>
                     </div>
 
                     <!-- Przyciski po zrobieniu zdjęcia (akceptacja / ponów) -->
                     <div id="acceptControls" class="d-none d-flex gap-2">
                         <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="retakePhoto()">
-                            🔄 Zrób ponownie
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Zrób ponownie
                         </button>
                         <button type="button" class="btn btn-success rounded-pill px-4 fw-semibold shadow-sm" onclick="acceptCapturedPhoto()">
-                            ✅ Użyj tego zdjęcia
+                            <i class="bi bi-check-circle" aria-hidden="true"></i> Użyj tego zdjęcia
                         </button>
                     </div>
                 </div>

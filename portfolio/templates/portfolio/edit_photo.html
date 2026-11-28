@@ -5,7 +5,7 @@
 <div class="container-fluid px-2 px-md-4 py-4 mb-5 d-flex justify-content-center">
 <div class="card bg-body shadow-sm border rounded-4 overflow-hidden w-100" style="max-width:750px;">
 <div class="card-header bg-body border-bottom px-4 py-3 d-flex align-items-center justify-content-between">
-<h4 class="mb-0 fw-bold">✏️ Edytuj zdjęcie</h4>
+<h4 class="mb-0 fw-bold"><i class="bi bi-pencil" aria-hidden="true"></i> Edytuj zdjęcie</h4>
 <a href="{% url 'portfolio_gallery' %}" class="btn btn-sm btn-outline-secondary rounded-pill">← Galeria</a>
 </div>
 <div class="card-body p-4">
@@ -15,15 +15,15 @@
 </div>
 <form method="POST" class="row g-3">
 {% csrf_token %}
-<div class="col-12"><label class="form-label fw-medium">✏️ Tytuł / Podpis</label>{{ form.title }}</div>
-<div class="col-12"><label class="form-label fw-medium">📝 Opis</label>{{ form.description }}</div>
-<div class="col-12 col-md-6"><label class="form-label fw-medium">📁 Album</label>{{ form.album }}</div>
-<div class="col-12 col-md-6"><label class="form-label fw-medium">📍 Miejsce wykonania</label>{{ form.location }}</div>
-<div class="col-12 col-md-6"><label class="form-label fw-medium">📅 Data wykonania</label>{{ form.taken_at }}</div>
-<div class="col-12 col-md-6"><label class="form-label fw-medium">🏷️ Tagi</label>{{ form.tags }}<div class="form-text small text-muted">Oddziel przecinkami</div></div>
-<div class="col-12 col-md-6 d-flex align-items-center"><div class="form-check">{{ form.is_featured }}<label class="form-check-label fw-medium ms-1">⭐ Wyróżnione zdjęcie</label></div></div>
+<div class="col-12"><label class="form-label fw-medium"><i class="bi bi-pencil" aria-hidden="true"></i> Tytuł / Podpis</label>{{ form.title }}</div>
+<div class="col-12"><label class="form-label fw-medium"><i class="bi bi-pencil-square" aria-hidden="true"></i> Opis</label>{{ form.description }}</div>
+<div class="col-12 col-md-6"><label class="form-label fw-medium"><i class="bi bi-folder2-open" aria-hidden="true"></i> Album</label>{{ form.album }}</div>
+<div class="col-12 col-md-6"><label class="form-label fw-medium"><i class="bi bi-geo-alt" aria-hidden="true"></i> Miejsce wykonania</label>{{ form.location }}</div>
+<div class="col-12 col-md-6"><label class="form-label fw-medium"><i class="bi bi-calendar3" aria-hidden="true"></i> Data wykonania</label>{{ form.taken_at }}</div>
+<div class="col-12 col-md-6"><label class="form-label fw-medium"><i class="bi bi-tag" aria-hidden="true"></i> Tagi</label>{{ form.tags }}<div class="form-text small text-muted">Oddziel przecinkami</div></div>
+<div class="col-12 col-md-6 d-flex align-items-center"><div class="form-check">{{ form.is_featured }}<label class="form-check-label fw-medium ms-1"><i class="bi bi-star-fill" aria-hidden="true"></i> Wyróżnione zdjęcie</label></div></div>
 <div class="col-12 col-md-6"><label class="form-label fw-medium">↕️ Kolejność (0 = pierwsze)</label>{{ form.sort_order }}</div>
-<div class="col-12"><hr class="my-1"><h6 class="fw-semibold text-muted">📷 Dane EXIF (edytuj ręcznie)</h6></div>
+<div class="col-12"><hr class="my-1"><h6 class="fw-semibold text-muted"><i class="bi bi-camera" aria-hidden="true"></i> Dane EXIF (edytuj ręcznie)</h6></div>
 <div class="col-12 col-md-6"><label class="form-label fw-medium">Aparat</label>{{ form.camera }}</div>
 <div class="col-12 col-md-6"><label class="form-label fw-medium">Obiektyw</label>{{ form.lens }}</div>
 <div class="col-6 col-md-3"><label class="form-label fw-medium">Ogniskowa</label>{{ form.focal_length }}</div>
@@ -32,7 +32,7 @@
 <div class="col-6 col-md-3"><label class="form-label fw-medium">ISO</label>{{ form.iso }}</div>
 <div class="col-12 mt-3 d-flex justify-content-end gap-2 border-top pt-3">
 <a href="{% url 'portfolio_gallery' %}" class="btn btn-outline-secondary rounded-pill px-4">Anuluj</a>
-<button type="submit" class="btn btn-primary rounded-pill px-5 fw-semibold shadow-sm">💾 Zapisz zmiany</button>
+<button type="submit" class="btn btn-primary rounded-pill px-5 fw-semibold shadow-sm"><i class="bi bi-floppy" aria-hidden="true"></i> Zapisz zmiany</button>
 </div>
 </form>
 </div>

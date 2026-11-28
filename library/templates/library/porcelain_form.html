@@ -10,7 +10,7 @@
     <!-- Górny panel akcji -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center bg-body px-3 py-3 px-md-4 rounded-4 shadow-sm border mb-4 gap-3">
         <div class="d-flex align-items-center gap-2 justify-content-center justify-content-md-start">
-            <span class="fs-4">{% if form.instance.pk %}✏️{% else %}☕{% endif %}</span>
+            <span class="fs-4">{% if form.instance.pk %}<i class="bi bi-pencil" aria-hidden="true"></i>{% else %}<i class="bi bi-cup-hot" aria-hidden="true"></i>{% endif %}</span>
             <h5 class="mb-0 fw-bold text-body text-center text-md-start">
                 {% if form.instance.pk %}
                     Edycja: <span class="text-primary">{{ form.instance.name }}</span>
@@ -39,7 +39,7 @@
                         {% if is_copied and template_item %}
                             <input type="hidden" name="copy_from" value="{{ template_item.pk }}">
                             <div class="alert alert-primary rounded-4 shadow-sm py-2.5 px-3 mb-4 d-flex align-items-center gap-3 border-0 bg-primary bg-opacity-10 text-primary">
-                                <span class="fs-4">📋</span>
+                                <span class="fs-4"><i class="bi bi-copy" aria-hidden="true"></i></span>
                                 <div>
                                     <div class="fw-bold small">Wstępnie wypełniono danymi i zdjęciami ze wzorca: „{{ template_item.name }}”!</div>
                                     <div class="small opacity-75" style="font-size: 0.78rem;">Zmień nazwę lub wgraj nowe zdjęcia, albo po prostu zapisz kolejną sztukę.</div>
@@ -83,12 +83,12 @@
                                 <div class="btn-group w-100 mb-2 p-1 bg-body-secondary rounded-3 border" role="group">
                                     <input type="radio" class="btn-check" name="sigModeRadio" id="sigModeList" autocomplete="off" checked>
                                     <label class="btn btn-sm btn-outline-secondary border-0 rounded-2 fw-semibold py-1.5" for="sigModeList" id="sigModeListLabel">
-                                        📋 Wybierz z listy
+                                        <i class="bi bi-copy" aria-hidden="true"></i> Wybierz z listy
                                     </label>
 
                                     <input type="radio" class="btn-check" name="sigModeRadio" id="sigModeCustom" autocomplete="off">
                                     <label class="btn btn-sm btn-outline-primary border-0 rounded-2 fw-semibold py-1.5" for="sigModeCustom" id="sigModeCustomLabel">
-                                        ✍️ Wpisz nową sygnaturę
+                                        <i class="bi bi-pen" aria-hidden="true"></i> Wpisz nową sygnaturę
                                     </label>
                                 </div>
 
@@ -144,7 +144,7 @@
                                 <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-4 h-100 d-flex flex-column justify-content-between">
                                     <div>
                                         <label class="form-label small fw-bold text-primary text-uppercase mb-2">
-                                            🏺 Zdjęcie sygnatury
+                                            <i class="bi bi-patch-check" aria-hidden="true"></i> Zdjęcie sygnatury
                                         </label>
                                         
                                         {% if form.instance.signature_image %}
@@ -152,16 +152,16 @@
                                                 <img src="{{ form.instance.signature_image.url }}" alt="Sygnatura" class="rounded shadow-sm mb-2 object-fit-cover" style="width: 140px; height: 140px;">
                                                 <div class="d-flex justify-content-center gap-2 mt-2">
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 fw-medium" onclick="openImageModal('{{ form.instance.signature_image.url }}', 'Zdjęcie sygnatury')">
-                                                        👁️ Pokaż zdjęcie
+                                                        <i class="bi bi-eye" aria-hidden="true"></i> Pokaż zdjęcie
                                                     </button>
                                                     <button type="submit" name="delete_img" value="signature_image" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-3 py-1 fw-semibold text-decoration-none shadow-sm">
-                                                        🗑️ Usuń
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
                                                     </button>
                                                 </div>
                                             </div>
                                         {% elif template_item and template_item.signature_image %}
                                             <div class="mb-3 p-2.5 bg-body rounded-3 border text-center">
-                                                <div class="small fw-semibold text-primary mb-1">📋 Zdjęcie ze wzorca (zostanie zachowane):</div>
+                                                <div class="small fw-semibold text-primary mb-1"><i class="bi bi-copy" aria-hidden="true"></i> Zdjęcie ze wzorca (zostanie zachowane):</div>
                                                 <img src="{{ template_item.signature_image.url }}" alt="Sygnatura wzorzec" class="rounded shadow-sm object-fit-cover" style="width: 80px; height: 80px;">
                                             </div>
                                         {% endif %}
@@ -186,10 +186,10 @@
                                                 <img src="{{ form.instance.image_1.url }}" alt="Główne" class="rounded shadow-sm object-fit-cover" style="width: 60px; height: 60px;">
                                                 <div class="d-flex gap-1">
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_1.url }}', 'Zdjęcie produktu (Główne)')">
-                                                        👁️ Pokaż
+                                                        <i class="bi bi-eye" aria-hidden="true"></i> Pokaż
                                                     </button>
                                                     <button type="submit" name="delete_img" value="image_1" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
-                                                        🗑️ Usuń
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
                                                     </button>
                                                 </div>
                                             </div>
@@ -197,7 +197,7 @@
                                             <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom bg-light p-2 rounded-3">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <img src="{{ template_item.image_1.url }}" alt="Główne wzorzec" class="rounded shadow-sm object-fit-cover" style="width: 45px; height: 45px;">
-                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;">📋 Zdjęcie ze wzorca</span>
+                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;"><i class="bi bi-copy" aria-hidden="true"></i> Zdjęcie ze wzorca</span>
                                                 </div>
                                             </div>
                                         {% endif %}
@@ -213,10 +213,10 @@
                                                 <img src="{{ form.instance.image_2.url }}" alt="Dodatkowe 1" class="rounded shadow-sm object-fit-cover" style="width: 60px; height: 60px;">
                                                 <div class="d-flex gap-1">
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_2.url }}', 'Zdjęcie produktu (Dodatkowe 1)')">
-                                                        👁️ Pokaż
+                                                        <i class="bi bi-eye" aria-hidden="true"></i> Pokaż
                                                     </button>
                                                     <button type="submit" name="delete_img" value="image_2" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
-                                                        🗑️ Usuń
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
                                                     </button>
                                                 </div>
                                             </div>
@@ -224,7 +224,7 @@
                                             <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom bg-light p-2 rounded-3">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <img src="{{ template_item.image_2.url }}" alt="Dodatkowe 1 wzorzec" class="rounded shadow-sm object-fit-cover" style="width: 45px; height: 45px;">
-                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;">📋 Zdjęcie ze wzorca</span>
+                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;"><i class="bi bi-copy" aria-hidden="true"></i> Zdjęcie ze wzorca</span>
                                                 </div>
                                             </div>
                                         {% endif %}
@@ -240,10 +240,10 @@
                                                 <img src="{{ form.instance.image_3.url }}" alt="Dodatkowe 2" class="rounded shadow-sm object-fit-cover" style="width: 60px; height: 60px;">
                                                 <div class="d-flex gap-1">
                                                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-1" style="font-size: 0.75rem;" onclick="openImageModal('{{ form.instance.image_3.url }}', 'Zdjęcie produktu (Dodatkowe 2)')">
-                                                        👁️ Pokaż
+                                                        <i class="bi bi-eye" aria-hidden="true"></i> Pokaż
                                                     </button>
                                                     <button type="submit" name="delete_img" value="image_3" formnovalidate onclick="return confirm('Usunąć to zdjęcie?');" class="btn btn-danger text-white btn-sm rounded-pill px-2 py-1 text-decoration-none shadow-sm" style="font-size: 0.75rem;">
-                                                        🗑️ Usuń
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
                                                     </button>
                                                 </div>
                                             </div>
@@ -251,7 +251,7 @@
                                             <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom bg-light p-2 rounded-3">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <img src="{{ template_item.image_3.url }}" alt="Dodatkowe 2 wzorzec" class="rounded shadow-sm object-fit-cover" style="width: 45px; height: 45px;">
-                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;">📋 Zdjęcie ze wzorca</span>
+                                                    <span class="small text-primary fw-semibold" style="font-size: 0.75rem;"><i class="bi bi-copy" aria-hidden="true"></i> Zdjęcie ze wzorca</span>
                                                 </div>
                                             </div>
                                         {% endif %}
@@ -270,7 +270,7 @@
                             <div>
                                 {% if form.instance.pk %}
                                     <a href="{% url 'porcelain_delete' form.instance.pk %}" class="btn btn-outline-danger px-4 py-2 rounded-pill fw-medium d-inline-flex align-items-center justify-content-center gap-2 shadow-sm text-decoration-none text-nowrap">
-                                        🗑️ Usuń element
+                                        <i class="bi bi-trash3" aria-hidden="true"></i> Usuń element
                                     </a>
                                 {% endif %}
                             </div>
@@ -278,11 +278,11 @@
                                 <a href="{% url 'porcelain_list' %}" class="btn btn-light text-muted text-decoration-none small fw-medium py-2 px-3 rounded-pill text-center border shadow-none text-nowrap">Anuluj</a>
                                 
                                 <button type="submit" name="action" value="save_and_clone" class="btn btn-outline-primary px-3 px-sm-4 py-2 rounded-pill fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-2 text-nowrap" title="Zapisuje ten element i od razu otwiera formularz z wypełnionymi danymi dla kolejnego">
-                                    📋 <span>Zapisz i dodaj podobny</span>
+                                    <i class="bi bi-copy" aria-hidden="true"></i> <span>Zapisz i dodaj podobny</span>
                                 </button>
                                 
                                 <button type="submit" name="action" value="save" class="btn btn-success px-4 px-sm-5 py-2 rounded-pill fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2 text-nowrap">
-                                    💾 <span>Zapisz</span>
+                                    <i class="bi bi-floppy" aria-hidden="true"></i> <span>Zapisz</span>
                                 </button>
                             </div>
                         </div>

@@ -1,19 +1,26 @@
 {% extends 'library/base.html' %}
+{% load collection_tags %}
 {% load static %}
 
 {% block title %}Inne Antyki - Kolekcje{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+<div class="coll-wrap">
+    <div class="coll-header">
+        <div>
+            <div class="eyebrow"><i class="bi bi-hourglass-split me-1"></i>Kolekcja · {{ total_collection_count|default:"0" }} poz.</div>
+            <h1 class="coll-title">Antyki</h1>
+        </div>
+    </div>
     
     <!-- SEKCJA 1: GÓRNE KARTY KPI -->
-    <div class="row g-2 g-md-3 mb-3">
+    <div class="kpi-strip row g-2 g-md-3 mb-3">
         <!-- KPI 1: Łącznie antyków -->
         <div class="col-6 col-lg-3">
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Kolekcja</span>
-                    <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">🕰️</span>
+                    <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-body mb-0">{{ total_collection_count|default:"0" }} <span class="fs-6 fw-normal text-muted">szt.</span></div>
                 <div class="small text-muted mt-1" style="font-size: 0.76rem;">
@@ -27,7 +34,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Materiały</span>
-                    <span class="p-2 bg-success bg-opacity-10 text-success rounded-3 fs-6">🪵</span>
+                    <span class="p-2 bg-success bg-opacity-10 text-success rounded-3 fs-6"><i class="bi bi-tree" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-success mb-0">{{ total_materials_count|default:"0" }} <span class="fs-6 fw-normal text-muted">rodzajów</span></div>
                 <div class="small text-muted text-truncate mt-1" style="font-size: 0.76rem;" title="Lider: {{ top_material }}">
@@ -41,7 +48,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Style / Epoki</span>
-                    <span class="p-2 bg-warning bg-opacity-10 text-warning rounded-3 fs-6">🏛️</span>
+                    <span class="p-2 bg-warning bg-opacity-10 text-warning rounded-3 fs-6"><i class="bi bi-bank" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-warning mb-0">{{ total_styles_count|default:"0" }} <span class="fs-6 fw-normal text-muted">stylów</span></div>
                 <div class="small text-muted text-truncate mt-1" style="font-size: 0.76rem;" title="Główny: {{ top_style }}">
@@ -55,7 +62,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Katalog Foto</span>
-                    <span class="p-2 bg-info bg-opacity-10 text-info rounded-3 fs-6">📸</span>
+                    <span class="p-2 bg-info bg-opacity-10 text-info rounded-3 fs-6"><i class="bi bi-camera" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-info mb-0">{{ photo_coverage_pct|default:"0" }}%</div>
                 <div class="small text-muted mt-1" style="font-size: 0.76rem;">
@@ -65,6 +72,8 @@
         </div>
     </div>
 
+    <details class="stats-more">
+        <summary><i class="bi bi-bar-chart"></i> Pełne statystyki kolekcji <i class="bi bi-chevron-down"></i></summary>
     <!-- SEKCJA 2: PASKI ROZKŁADU (MATERIAŁY vs STYLE) -->
     <div class="row g-3 mb-3">
         <!-- Panel Lewy: Materiały (Top 6) -->
@@ -72,7 +81,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 p-md-4 h-100">
                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">🪵</span>
+                        <span class="fs-5"><i class="bi bi-tree" aria-hidden="true"></i></span>
                         <span class="fw-bold text-body small text-uppercase" style="letter-spacing: 0.5px;">Dominujące Materiały</span>
                     </div>
                     <span class="badge bg-secondary bg-opacity-10 text-body border px-2 py-1 rounded-pill" style="font-size: 0.7rem;">Top 6</span>
@@ -91,7 +100,7 @@
                                 </span>
                             </div>
                             <div class="progress rounded-pill overflow-hidden" style="height: 6px; background-color: var(--bs-tertiary-bg);">
-                                <div class="progress-bar bg-primary bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar bg-primary bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct|stringformat:".2f" }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         </a>
                     {% empty %}
@@ -106,7 +115,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 p-md-4 h-100">
                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">🏛️</span>
+                        <span class="fs-5"><i class="bi bi-bank" aria-hidden="true"></i></span>
                         <span class="fw-bold text-body small text-uppercase" style="letter-spacing: 0.5px;">Style i Epoki</span>
                     </div>
                     <span class="badge bg-secondary bg-opacity-10 text-body border px-2 py-1 rounded-pill" style="font-size: 0.7rem;">Top 6</span>
@@ -125,7 +134,7 @@
                                 </span>
                             </div>
                             <div class="progress rounded-pill overflow-hidden" style="height: 6px; background-color: var(--bs-tertiary-bg);">
-                                <div class="progress-bar bg-warning bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar bg-warning bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct|stringformat:".2f" }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         </a>
                     {% empty %}
@@ -141,7 +150,7 @@
         <div class="row align-items-center g-3">
             <div class="col-12 col-md-6 d-flex align-items-center gap-3">
                 <div class="p-2 bg-warning bg-opacity-10 text-body rounded-circle fs-5 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
-                    🕰️
+                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
                 </div>
                 <div>
                     <div class="fw-bold small text-body">Inne Antyki, Ozdoby & Pamiątki</div>
@@ -152,17 +161,19 @@
             </div>
             <div class="col-12 col-md-6 d-flex flex-wrap align-items-center justify-content-md-end gap-2">
                 <span class="badge bg-body-secondary border text-body px-3 py-2 rounded-pill small fw-medium">
-                    🪵 Materiał: <strong class="text-primary">{{ top_material|truncatechars:20 }}</strong>
+                    <i class="bi bi-tree" aria-hidden="true"></i> Materiał: <strong class="text-primary">{{ top_material|truncatechars:20 }}</strong>
                 </span>
                 <span class="badge bg-body-secondary border text-body px-3 py-2 rounded-pill small fw-medium">
-                    🏛️ Styl: <strong class="text-warning">{{ top_style }}</strong>
+                    <i class="bi bi-bank" aria-hidden="true"></i> Styl: <strong class="text-warning">{{ top_style }}</strong>
                 </span>
                 <span class="badge bg-success bg-opacity-10 border border-success border-opacity-25 text-success px-3 py-2 rounded-pill small fw-medium">
-                    📸 Foto: <strong>{{ photo_coverage_pct }}%</strong>
+                    <i class="bi bi-camera" aria-hidden="true"></i> Foto: <strong>{{ photo_coverage_pct }}%</strong>
                 </span>
             </div>
         </div>
     </div>
+
+    </details>
 
     <!-- Górny panel akcji, wyszukiwarki i filtrów -->
     <div class="bg-body px-3 py-3 px-md-4 rounded-4 shadow-sm border mb-4">
@@ -171,7 +182,7 @@
             <!-- Wyszukiwarka tekstowa -->
             <div class="col-12 col-xl-4">
                 <div class="input-group input-group-sm bg-body-secondary rounded-pill border px-3 py-2 align-items-center">
-                    <span class="text-muted me-2">🔍</span>
+                    <span class="text-muted me-2"><i class="bi bi-search" aria-hidden="true"></i></span>
                     <input type="text" name="q" value="{{ request.GET.q|default:'' }}" class="form-control form-control-sm border-0 bg-transparent shadow-none text-body" placeholder="Szukaj nazwy, materiału...">
                 </div>
             </div>
@@ -203,7 +214,7 @@
             <div class="col-12 col-xl-2 d-flex gap-2 justify-content-xl-end">
                 <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold w-100 shadow-sm">Filtruj</button>
                 {% if request.GET.q or request.GET.material or request.GET.style or request.GET.sort %}
-                    <a href="{% url 'antique_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2 text-decoration-none d-flex align-items-center justify-content-center" title="Resetuj filtry">🔄</a>
+                    <a href="{% url 'antique_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2 text-decoration-none d-flex align-items-center justify-content-center" title="Resetuj filtry"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></a>
                 {% endif %}
             </div>
         </form>
@@ -226,10 +237,10 @@
             <!-- Przełącznik: Tabela / Kafelki -->
             <div class="btn-group btn-group-sm bg-body-secondary p-1 rounded-pill border" role="group" aria-label="Wybór widoku">
                 <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-medium active btn-primary text-white" id="viewModeTableBtn" onclick="switchViewMode('table')">
-                    📑 Tabela
+                    <i class="bi bi-list-ul" aria-hidden="true"></i> Tabela
                 </button>
                 <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-medium text-body" id="viewModeGridBtn" onclick="switchViewMode('grid')">
-                    🖼️ Kafelki
+                    <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Kafelki
                 </button>
             </div>
 
@@ -296,7 +307,7 @@
                             <td class="ps-3 ps-md-4 py-2.5">
                                 <div class="position-relative d-inline-block rounded-3 overflow-hidden shadow-sm border item-thumb-container" style="width: 52px; height: 52px; cursor: pointer;" onclick="openGalleryModal({{ item.pk }})" title="Kliknij, aby powiększyć zdjęcie">
                                     {% if item.image %}
-                                        <img src="{{ item.image.url }}" alt="{{ item.name }}" class="w-100 h-100 object-fit-cover item-thumb-img">
+                                        <img src="{{ item.image|thumb }}" data-full="{{ item.image.url }}" loading="lazy" alt="{{ item.name }}" class="w-100 h-100 object-fit-cover item-thumb-img">
                                     {% else %}
                                         <div class="w-100 h-100 bg-body-secondary d-flex flex-column align-items-center justify-content-center text-muted" style="font-size: 0.62rem;">
                                             <i class="bi bi-image fs-6 opacity-50"></i>
@@ -358,14 +369,14 @@
                             <!-- Akcje -->
                             <td class="text-end pe-3 pe-md-4">
                                 <a href="{% url 'antique_update' item.pk %}" class="btn btn-sm btn-outline-secondary border rounded-pill px-3 py-1" title="Edytuj">
-                                    ✏️ Edytuj
+                                    <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj
                                 </a>
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
                             <td colspan="8" class="text-center py-5">
-                                <span class="fs-1 d-block mb-2">🕰️</span>
+                                <span class="fs-1 d-block mb-2"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
                                 <p class="text-muted fw-medium mb-1">Brak antyków spełniających kryteria.</p>
                                 <a href="{% url 'antique_create' %}" class="btn btn-primary btn-sm rounded-pill mt-2">Dodaj pierwszy antyk</a>
                             </td>
@@ -377,13 +388,13 @@
     </div>
 
     <!-- WIDOK 2: SIATKA KAFELKÓW (GRID) -->
-    <div id="antiqueGridView" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3 mb-4" style="display: none;">
+    <div id="antiqueGridView" class="row photo-grid ratio-antique row-cols-2 row-cols-md-3 row-cols-xl-4 row-cols-xxl-5 g-3 mb-4" style="display: none;">
         {% for item in items %}
             <div class="col">
                 <div class="card bg-body shadow-sm border rounded-4 overflow-hidden h-100 transition-hover">
                     <div class="position-relative" style="height: 180px; background-color: var(--bs-tertiary-bg); cursor: pointer;" onclick="openGalleryModal({{ item.pk }})">
                         {% if item.image %}
-                            <img src="{{ item.image.url }}" alt="{{ item.name }}" class="w-100 h-100 object-fit-cover" loading="lazy">
+                            <img src="{{ item.image|thumb }}" data-full="{{ item.image.url }}" loading="lazy" alt="{{ item.name }}" class="w-100 h-100 object-fit-cover" loading="lazy">
                         {% else %}
                             <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted">
                                 <i class="bi bi-image fs-1 opacity-50"></i>
@@ -402,6 +413,7 @@
                         {% endif %}
                     </div>
                     <div class="card-body p-3 d-flex flex-column">
+                        <span class="catalog-no">{{ item.pk|catalog_no:"ANT" }}</span>
                         <h6 class="fw-bold text-body mb-1 text-truncate" title="{{ item.name }}">{{ item.name }}</h6>
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <span class="text-muted small">{{ item.style|default:"Antyk" }}</span>
@@ -414,7 +426,7 @@
                                 {{ item.condition|default:"Stan: —" }}
                             </span>
                             <a href="{% url 'antique_update' item.pk %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1">
-                                ✏️ Edytuj
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj
                             </a>
                         </div>
                     </div>
@@ -422,7 +434,7 @@
             </div>
         {% empty %}
             <div class="col-12 text-center py-5">
-                <span class="fs-1 d-block mb-2">🕰️</span>
+                <span class="fs-1 d-block mb-2"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
                 <p class="text-muted fw-medium mb-1">Brak antyków w kolekcji.</p>
             </div>
         {% endfor %}
@@ -498,7 +510,7 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         let savedMode = 'table';
-        try { savedMode = localStorage.getItem('antique_view_mode') || 'table'; } catch(e) {}
+        try { savedMode = localStorage.getItem('antique_view_mode') || 'grid'; } catch(e) {}
         switchViewMode(savedMode);
     });
 </script>

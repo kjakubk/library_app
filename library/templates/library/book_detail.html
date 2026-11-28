@@ -10,17 +10,17 @@
         <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center flex-wrap">
             <!-- Przycisk Edytuj -->
             <a href="{% url 'book_edit' book.pk %}" class="btn btn-success btn-sm fw-medium px-4 py-2 rounded-pill d-flex align-items-center justify-content-center gap-2 shadow-sm text-decoration-none flex-grow-1 flex-sm-grow-0">
-                ✏️ Edytuj
+                <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj
             </a>
             
             <!-- Przycisk Szczegóły bazy -->
             <button type="button" class="btn btn-light btn-sm fw-medium px-4 py-2 rounded-pill border d-flex align-items-center justify-content-center gap-2 shadow-sm flex-grow-1 flex-sm-grow-0" data-bs-toggle="modal" data-bs-target="#allFieldsModal">
-                📁 Szczegóły
+                <i class="bi bi-folder2-open" aria-hidden="true"></i> Szczegóły
             </button>
             
             <!-- Przycisk Usuń -->
             <button type="button" class="btn btn-outline-danger btn-sm fw-medium px-4 py-2 rounded-pill d-flex align-items-center justify-content-center gap-2 shadow-sm flex-grow-1 flex-sm-grow-0" data-bs-toggle="modal" data-bs-target="#deleteConfirmModal">
-                🗑️ Usuń
+                <i class="bi bi-trash3" aria-hidden="true"></i> Usuń
             </button>
         </div>
         
@@ -120,7 +120,7 @@
         <div class="col-12">
             <div class="bg-body p-3 p-md-5 rounded-4 shadow-sm border">
                 <h5 class="fw-bold text-body mb-4 d-flex align-items-center gap-2">
-                    📊 Statystyki i postęp czytania
+                    <i class="bi bi-bar-chart" aria-hidden="true"></i> Statystyki i postęp czytania
                 </h5>
                 
                 {% if book.page_count and book.page_count > 0 %}

@@ -1,4 +1,5 @@
 {% extends 'library/base.html' %}
+{% load collection_tags %}
 {% load static %}
 
 {% block title %}Winyle - Kolekcje{% endblock %}
@@ -43,16 +44,22 @@
         transform: scale(1.08);
     }
 </style>
-<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+<div class="coll-wrap">
+    <div class="coll-header">
+        <div>
+            <div class="eyebrow"><i class="bi bi-vinyl me-1"></i>Kolekcja · {{ total_collection_count|default:"0" }} poz.</div>
+            <h1 class="coll-title">Płyty winylowe</h1>
+        </div>
+    </div>
     
     <!-- SEKCJA 1: GÓRNE KARTY KPI -->
-    <div class="row g-2 g-md-3 mb-3">
+    <div class="kpi-strip row g-2 g-md-3 mb-3">
         <!-- KPI 1: Łącznie płyt -->
         <div class="col-6 col-lg-3">
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Kolekcja</span>
-                    <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">🎵</span>
+                    <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-vinyl" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-body mb-0">{{ total_collection_count|default:"0" }} <span class="fs-6 fw-normal text-muted">płyt</span></div>
                 <div class="small text-muted mt-1" style="font-size: 0.76rem;">
@@ -66,7 +73,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Wykonawcy</span>
-                    <span class="p-2 bg-success bg-opacity-10 text-success rounded-3 fs-6">🎙️</span>
+                    <span class="p-2 bg-success bg-opacity-10 text-success rounded-3 fs-6"><i class="bi bi-mic" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-success mb-0">{{ total_artists_count|default:"0" }} <span class="fs-6 fw-normal text-muted">artystów</span></div>
                 <div class="small text-muted text-truncate mt-1" style="font-size: 0.76rem;" title="Lider: {{ top_artist }}">
@@ -80,7 +87,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Gatunki</span>
-                    <span class="p-2 bg-warning bg-opacity-10 text-warning rounded-3 fs-6">🎸</span>
+                    <span class="p-2 bg-warning bg-opacity-10 text-warning rounded-3 fs-6"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-warning mb-0">{{ total_genres_count|default:"0" }} <span class="fs-6 fw-normal text-muted">stylów</span></div>
                 <div class="small text-muted text-truncate mt-1" style="font-size: 0.76rem;" title="Dominujący: {{ top_genre }}">
@@ -94,7 +101,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 h-100 position-relative overflow-hidden">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Katalog Foto</span>
-                    <span class="p-2 bg-info bg-opacity-10 text-info rounded-3 fs-6">📸</span>
+                    <span class="p-2 bg-info bg-opacity-10 text-info rounded-3 fs-6"><i class="bi bi-camera" aria-hidden="true"></i></span>
                 </div>
                 <div class="fs-3 fw-bold text-info mb-0">{{ photo_coverage_pct|default:"0" }}%</div>
                 <div class="small text-muted mt-1" style="font-size: 0.76rem;">
@@ -104,6 +111,8 @@
         </div>
     </div>
 
+    <details class="stats-more">
+        <summary><i class="bi bi-bar-chart"></i> Pełne statystyki kolekcji <i class="bi bi-chevron-down"></i></summary>
     <!-- SEKCJA 2: ZBALANSOWANE PASKI ROZKŁADU (GATUNKI vs WYKONAWCY) -->
     <div class="row g-3 mb-3">
         <!-- Panel Lewy: Gatunki Muzyczne (Top 6) -->
@@ -111,7 +120,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 p-md-4 h-100">
                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">🎸</span>
+                        <span class="fs-5"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span>
                         <span class="fw-bold text-body small text-uppercase" style="letter-spacing: 0.5px;">Gatunki Muzyczne</span>
                     </div>
                     <span class="badge bg-secondary bg-opacity-10 text-body border px-2 py-1 rounded-pill" style="font-size: 0.7rem;">Top 6</span>
@@ -130,7 +139,7 @@
                                 </span>
                             </div>
                             <div class="progress rounded-pill overflow-hidden" style="height: 6px; background-color: var(--bs-tertiary-bg);">
-                                <div class="progress-bar bg-primary bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar bg-primary bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct|stringformat:".2f" }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         </a>
                     {% empty %}
@@ -145,7 +154,7 @@
             <div class="card bg-body shadow-sm border rounded-4 p-3 p-md-4 h-100">
                 <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">🎙️</span>
+                        <span class="fs-5"><i class="bi bi-mic" aria-hidden="true"></i></span>
                         <span class="fw-bold text-body small text-uppercase" style="letter-spacing: 0.5px;">Czołowi Wykonawcy</span>
                     </div>
                     <span class="badge bg-secondary bg-opacity-10 text-body border px-2 py-1 rounded-pill" style="font-size: 0.7rem;">Top 6</span>
@@ -164,7 +173,7 @@
                                 </span>
                             </div>
                             <div class="progress rounded-pill overflow-hidden" style="height: 6px; background-color: var(--bs-tertiary-bg);">
-                                <div class="progress-bar bg-success bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar bg-success bg-gradient rounded-pill" role="progressbar" style="width: {{ stat.pct|stringformat:".2f" }}%;" aria-valuenow="{{ stat.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                         </a>
                     {% empty %}
@@ -180,7 +189,7 @@
         <div class="row align-items-center g-3">
             <div class="col-12 col-md-6 d-flex align-items-center gap-3">
                 <div class="p-2.5 bg-primary bg-opacity-10 text-primary rounded-circle fs-5 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
-                    🎵
+                    <i class="bi bi-vinyl" aria-hidden="true"></i>
                 </div>
                 <div>
                     <div class="fw-bold small text-body">Winyloteka & Archiwum Dźwięku</div>
@@ -191,17 +200,19 @@
             </div>
             <div class="col-12 col-md-6 d-flex flex-wrap align-items-center justify-content-md-end gap-2">
                 <span class="badge bg-body-secondary border text-body px-3 py-2 rounded-pill small fw-medium">
-                    🎙️ Top wykonawca: <strong class="text-primary">{{ top_artist|truncatechars:20 }}</strong>
+                    <i class="bi bi-mic" aria-hidden="true"></i> Top wykonawca: <strong class="text-primary">{{ top_artist|truncatechars:20 }}</strong>
                 </span>
                 <span class="badge bg-body-secondary border text-body px-3 py-2 rounded-pill small fw-medium">
-                    🎸 Styl: <strong class="text-info">{{ top_genre }}</strong>
+                    <i class="bi bi-music-note-beamed" aria-hidden="true"></i> Styl: <strong class="text-info">{{ top_genre }}</strong>
                 </span>
                 <span class="badge bg-success bg-opacity-10 border border-success border-opacity-25 text-success px-3 py-2 rounded-pill small fw-medium">
-                    📸 Ze zdjęciem: <strong>{{ photo_coverage_pct }}%</strong>
+                    <i class="bi bi-camera" aria-hidden="true"></i> Ze zdjęciem: <strong>{{ photo_coverage_pct }}%</strong>
                 </span>
             </div>
         </div>
     </div>
+
+    </details>
 
     <!-- Górny panel akcji, wyszukiwarki i filtrów -->
     <div class="bg-body px-3 py-3 px-md-4 rounded-4 shadow-sm border mb-4">
@@ -210,7 +221,7 @@
             <!-- Wyszukiwarka tekstowa -->
             <div class="col-12 col-xl-5">
                 <div class="input-group input-group-sm bg-body-secondary rounded-pill border px-3 py-2 align-items-center">
-                    <span class="text-muted me-2">🔍</span>
+                    <span class="text-muted me-2"><i class="bi bi-search" aria-hidden="true"></i></span>
                     <input type="text" name="q" value="{{ request.GET.q|default:'' }}" class="form-control form-control-sm border-0 bg-transparent shadow-none text-body" placeholder="Szukaj wykonawcy, tytułu lub wytwórni...">
                 </div>
             </div>
@@ -232,7 +243,7 @@
             <div class="col-12 col-xl-3 d-flex gap-2 justify-content-xl-end">
                 <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold w-100 shadow-sm">Filtruj</button>
                 {% if request.GET.q or request.GET.genre or request.GET.sort %}
-                    <a href="{% url 'vinyl_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2 text-decoration-none d-flex align-items-center justify-content-center" title="Resetuj filtry">🔄</a>
+                    <a href="{% url 'vinyl_list' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2 text-decoration-none d-flex align-items-center justify-content-center" title="Resetuj filtry"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></a>
                 {% endif %}
             </div>
         </form>
@@ -255,10 +266,10 @@
             <!-- Przełącznik: Tabela / Kafelki -->
             <div class="btn-group btn-group-sm bg-body-secondary p-1 rounded-pill border" role="group" aria-label="Wybór widoku">
                 <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-medium active btn-primary text-white" id="viewModeTableBtn" onclick="switchViewMode('table')">
-                    📑 Tabela
+                    <i class="bi bi-list-ul" aria-hidden="true"></i> Tabela
                 </button>
                 <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-medium text-body" id="viewModeGridBtn" onclick="switchViewMode('grid')">
-                    🖼️ Kafelki
+                    <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Kafelki
                 </button>
             </div>
 
@@ -319,9 +330,9 @@
                             <td class="ps-3 ps-md-4 py-2.5">
                                 <div class="position-relative d-inline-block rounded-3 overflow-hidden shadow-sm border item-thumb-container" style="width: 52px; height: 52px; cursor: pointer;" onclick="openGalleryModal({{ item.pk }})" title="Kliknij, aby powiększyć okładkę">
                                     {% if item.front_cover %}
-                                        <img src="{{ item.front_cover.url }}" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover item-thumb-img">
+                                        <img src="{{ item.front_cover|thumb }}" data-full="{{ item.front_cover.url }}" loading="lazy" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover item-thumb-img">
                                     {% elif item.back_cover %}
-                                        <img src="{{ item.back_cover.url }}" alt="Tył okładki" class="w-100 h-100 object-fit-cover item-thumb-img">
+                                        <img src="{{ item.back_cover|thumb }}" data-full="{{ item.back_cover.url }}" loading="lazy" alt="Tył okładki" class="w-100 h-100 object-fit-cover item-thumb-img">
                                     {% else %}
                                         <div class="w-100 h-100 bg-body-secondary d-flex flex-column align-items-center justify-content-center text-muted" style="font-size: 0.62rem;">
                                             <i class="bi bi-disc fs-6 opacity-50"></i>
@@ -340,7 +351,7 @@
                             <td>
                                 <div class="fw-medium text-body">{{ item.title }}</div>
                                 {% if item.label %}
-                                    <div class="text-muted small mt-0.5" style="font-size: 0.74rem;">🏷️ {{ item.label }}</div>
+                                    <div class="text-muted small mt-0.5" style="font-size: 0.74rem;"><i class="bi bi-tag" aria-hidden="true"></i> {{ item.label }}</div>
                                 {% endif %}
                             </td>
 
@@ -375,11 +386,11 @@
                             <td class="text-center">
                                 {% if 'NM' in item.condition or 'M' in item.condition or 'Ideal' in item.condition or 'Mint' in item.condition %}
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2.5 py-1 rounded-pill small fw-medium">
-                                        🟢 {{ item.condition }}
+                                        <span class="dot dot-ok" aria-hidden="true"></span> {{ item.condition }}
                                     </span>
                                 {% elif 'VG' in item.condition or 'G' in item.condition or 'Dobry' in item.condition %}
                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2.5 py-1 rounded-pill small fw-medium">
-                                        🟡 {{ item.condition }}
+                                        <span class="dot dot-warn" aria-hidden="true"></span> {{ item.condition }}
                                     </span>
                                 {% elif item.condition %}
                                     <span class="badge bg-secondary bg-opacity-10 text-body border border-secondary border-opacity-25 px-2.5 py-1 rounded-pill small fw-medium">
@@ -404,11 +415,11 @@
                                 <div class="d-inline-flex align-items-center gap-1">
                                     {% if item.front_cover or item.back_cover %}
                                         <button type="button" class="btn btn-sm btn-outline-primary border rounded-pill px-2.5 py-1" onclick="openGalleryModal({{ item.pk }})" title="Podgląd okładki">
-                                            📸 Foto
+                                            <i class="bi bi-camera" aria-hidden="true"></i> Foto
                                         </button>
                                     {% endif %}
                                     <a href="{% url 'vinyl_edit' item.pk %}" class="btn btn-sm btn-outline-secondary border rounded-pill px-2.5 py-1" title="Edytuj dane">
-                                        ✏️ Edytuj
+                                        <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj
                                     </a>
                                 </div>
                             </td>
@@ -425,7 +436,7 @@
                         <tr>
                             <td colspan="9" class="text-center py-5">
                                 <div class="py-4">
-                                    <span class="fs-1 d-block mb-2">🎵</span>
+                                    <span class="fs-1 d-block mb-2"><i class="bi bi-vinyl" aria-hidden="true"></i></span>
                                     <p class="text-muted fw-medium mb-1">Brak płyt w kolekcji spełniających kryteria.</p>
                                     <p class="small text-muted opacity-75">Dodaj album lub zmień filtry wyszukiwania.</p>
                                 </div>
@@ -438,16 +449,16 @@
     </div>
 
     <!-- WIDOK 2: NOWOCZESNY KATALOG KAFELKOWY (GRID CARDS) -->
-    <div id="vinylGridView" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3 mb-4" style="display: none;">
+    <div id="vinylGridView" class="row photo-grid ratio-vinyl row-cols-2 row-cols-md-3 row-cols-xl-4 row-cols-xxl-5 g-3 mb-4" style="display: none;">
         {% for item in items %}
             <div class="col">
                 <div class="card bg-body shadow-sm border rounded-4 h-100 overflow-hidden transition-hover">
                     <!-- Okładka albumu (Format kwadratowy 1:1) -->
                     <div class="position-relative bg-body-secondary overflow-hidden" style="aspect-ratio: 1/1; cursor: pointer;" onclick="openGalleryModal({{ item.pk }})">
                         {% if item.front_cover %}
-                            <img src="{{ item.front_cover.url }}" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover item-thumb-img">
+                            <img src="{{ item.front_cover|thumb }}" data-full="{{ item.front_cover.url }}" loading="lazy" alt="{{ item.title }}" class="w-100 h-100 object-fit-cover item-thumb-img">
                         {% elif item.back_cover %}
-                            <img src="{{ item.back_cover.url }}" alt="Tył okładki" class="w-100 h-100 object-fit-cover item-thumb-img">
+                            <img src="{{ item.back_cover|thumb }}" data-full="{{ item.back_cover.url }}" loading="lazy" alt="Tył okładki" class="w-100 h-100 object-fit-cover item-thumb-img">
                         {% else %}
                             <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted">
                                 <i class="bi bi-disc fs-1 opacity-50 mb-1"></i>
@@ -473,19 +484,20 @@
                     <!-- Treść karty -->
                     <div class="card-body p-3 d-flex flex-column justify-content-between">
                         <div>
+                            <span class="catalog-no">{{ item.pk|catalog_no:"WIN" }}</span>
                             <h6 class="fw-bold text-body mb-1 text-truncate" title="{{ item.title }}">{{ item.title }}</h6>
                             <div class="small fw-semibold text-primary text-truncate mb-2" title="{{ item.artist }}">
-                                🎙️ {{ item.artist }}
+                                <i class="bi bi-mic" aria-hidden="true"></i> {{ item.artist }}
                             </div>
 
                             <div class="d-flex align-items-center justify-content-between mb-3">
                                 {% if 'NM' in item.condition or 'M' in item.condition or 'Ideal' in item.condition or 'Mint' in item.condition %}
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-0.5 rounded-pill" style="font-size: 0.72rem;">
-                                        🟢 {{ item.condition }}
+                                        <span class="dot dot-ok" aria-hidden="true"></span> {{ item.condition }}
                                     </span>
                                 {% elif item.condition %}
                                     <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-0.5 rounded-pill" style="font-size: 0.72rem;">
-                                        🟡 {{ item.condition }}
+                                        <span class="dot dot-warn" aria-hidden="true"></span> {{ item.condition }}
                                     </span>
                                 {% endif %}
 
@@ -499,11 +511,11 @@
                         <div class="d-flex gap-1 pt-2 border-top">
                             {% if item.front_cover or item.back_cover %}
                                 <button type="button" class="btn btn-outline-primary btn-sm rounded-pill flex-fill py-1 small" onclick="openGalleryModal({{ item.pk }})">
-                                    📸 Okładka
+                                    <i class="bi bi-camera" aria-hidden="true"></i> Okładka
                                 </button>
                             {% endif %}
                             <a href="{% url 'vinyl_edit' item.pk %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1" title="Edytuj">
-                                ✏️ Edytuj
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj
                             </a>
                         </div>
                     </div>
@@ -511,7 +523,7 @@
             </div>
         {% empty %}
             <div class="col-12 py-5 text-center">
-                <span class="fs-1 d-block mb-2">🎵</span>
+                <span class="fs-1 d-block mb-2"><i class="bi bi-vinyl" aria-hidden="true"></i></span>
                 <p class="text-muted fw-medium mb-1">Brak płyt winylowych w kolekcji.</p>
             </div>
         {% endfor %}
@@ -622,7 +634,7 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         let savedMode = 'table';
-        try { savedMode = localStorage.getItem('vinyl_view_mode') || 'table'; } catch(e) {}
+        try { savedMode = localStorage.getItem('vinyl_view_mode') || 'grid'; } catch(e) {}
         switchViewMode(savedMode);
     });
 </script>

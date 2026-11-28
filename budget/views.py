@@ -166,6 +166,7 @@ def budget_dashboard(request):
         'planned_incomes': planned_incomes,
         'total_planned_income': total_planned_income,
         'received_planned_income': received_planned_income,
+        'pending_planned_income': total_planned_income - received_planned_income,
         'actual_incomes': actual_incomes,
         'income_received_percentage': income_received_percentage,
         'income_form': income_form,

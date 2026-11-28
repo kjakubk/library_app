@@ -1,1016 +1,334 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="pl" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>{% block title %}Kolekcje & Portfolio{% endblock %}</title>
-    
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    
-    <style>
-        :root {
-            --sidebar-width: 272px;
-            --bottom-nav-height: 68px;
-        }
-
-        /* Kolory dostosowujące się do motywu (Jasny) - Nowoczesny Slate/Zinc */
-        [data-bs-theme="light"] {
-            --sidebar-bg: #f8fafc;
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-            --section-header: #94a3b8;
-            --hover-bg: #f1f5f9;
-            --active-item-bg: #ffffff;
-            --active-item-color: #0284c7;
-            --active-item-shadow: 0 1px 3px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
-            --sidebar-border: #e2e8f0;
-            --badge-bg: #e2e8f0;
-            --badge-color: #475569;
-            --bottom-nav-bg: rgba(255, 255, 255, 0.94);
-            --bottom-nav-border: rgba(0, 0, 0, 0.08);
-            --bottom-nav-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
-            --card-glass-bg: rgba(255, 255, 255, 0.9);
-        }
-
-        /* Kolory dostosowujące się do motywu (Ciemny) - Głęboki Aksamitny Slate */
-        [data-bs-theme="dark"] {
-            --sidebar-bg: #0b1120;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --section-header: #64748b;
-            --hover-bg: #1e293b;
-            --active-item-bg: #1e293b;
-            --active-item-color: #38bdf8;
-            --active-item-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            --sidebar-border: #1e293b;
-            --badge-bg: #334155;
-            --badge-color: #cbd5e1;
-            --bottom-nav-bg: rgba(11, 17, 32, 0.95);
-            --bottom-nav-border: rgba(255, 255, 255, 0.08);
-            --bottom-nav-shadow: 0 -4px 25px rgba(0, 0, 0, 0.5);
-            --card-glass-bg: rgba(30, 41, 59, 0.9);
-        }
-
-        body {
-            min-height: 100vh;
-            background-color: var(--bs-tertiary-bg);
-            color: var(--bs-body-color);
-            overflow-x: hidden;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        /* =========================================
-           WSPÓLNE STYLE I ANIMACJE
-           ========================================= */
-        .transition-all {
-            transition: all 0.2s ease-in-out;
-        }
-        .transition-hover {
-            transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background-color 0.18s ease;
-        }
-        .transition-hover:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08) !important;
-            background-color: var(--bs-tertiary-bg) !important;
-        }
-        .stat-progress-item {
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            border: 1px solid transparent;
-        }
-        .stat-progress-item:hover {
-            background-color: var(--bs-tertiary-bg) !important;
-            border-color: var(--bs-border-color) !important;
-            transform: translateX(4px);
-        }
-        .dot-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            flex-shrink: 0;
-        }
-        .item-thumb-container {
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .item-thumb-container:hover {
-            transform: scale(1.06);
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
-        }
-        .item-thumb-img {
-            transition: transform 0.3s ease;
-        }
-        .item-thumb-container:hover .item-thumb-img {
-            transform: scale(1.08);
-        }
-        
-        /* =========================================
-           NOWOCZESNY SIDEBAR (Linear SaaS Style)
-           ========================================= */
-        .sidebar {
-            width: var(--sidebar-width);
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            z-index: 1045;
-            background-color: var(--sidebar-bg);
-            border-right: 1px solid var(--sidebar-border);
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            padding: 0;
-        }
-
-        .sidebar-header {
-            padding: 1.15rem 1.25rem 1rem 1.25rem;
-            border-bottom: 1px solid var(--sidebar-border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .sidebar-brand {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            text-decoration: none;
-        }
-
-        .sidebar-brand-icon {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #0284c7, #2563eb);
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-            flex-shrink: 0;
-        }
-
-        .brand-title {
-            font-weight: 700;
-            font-size: 1.02rem;
-            color: var(--text-main);
-            display: block;
-            line-height: 1.15;
-        }
-
-        .brand-subtitle {
-            font-size: 0.72rem;
-            color: var(--text-muted);
-            font-weight: 500;
-            display: block;
-        }
-
-        .sidebar-scrollable {
-            flex-grow: 1;
-            overflow-y: auto;
-            padding: 0.75rem 0.85rem;
-        }
-
-        .sidebar-scrollable::-webkit-scrollbar {
-            width: 4px;
-        }
-        .sidebar-scrollable::-webkit-scrollbar-thumb {
-            background-color: var(--section-header);
-            border-radius: 4px;
-        }
-
-        .sidebar-menu {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        .sidebar-section-label {
-            list-style: none;
-            font-size: 0.68rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: var(--section-header);
-            padding: 0.6rem 0.6rem 0.25rem;
-            margin-top: 0.4rem;
-        }
-
-        .sidebar-link {
-            display: flex;
-            align-items: center;
-            gap: 0.65rem;
-            padding: 0.55rem 0.75rem;
-            color: var(--text-muted);
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 0.88rem;
-            border-radius: 9px;
-            transition: all 0.15s ease;
-            margin-bottom: 2px;
-        }
-
-        .sidebar-link:hover {
-            background-color: var(--hover-bg);
-            color: var(--text-main);
-        }
-
-        .sidebar-link.active {
-            background-color: var(--active-item-bg);
-            color: var(--active-item-color);
-            font-weight: 600;
-            box-shadow: var(--active-item-shadow);
-        }
-
-        .sidebar-icon {
-            font-size: 1.1rem;
-            width: 20px;
-            display: inline-flex;
-            justify-content: center;
-            align-items: center;
-            color: currentColor;
-            opacity: 0.85;
-        }
-
-        .sidebar-chevron {
-            margin-left: auto;
-            font-size: 0.75rem;
-            transition: transform 0.25s ease;
-            opacity: 0.6;
-        }
-
-        .sidebar-link[aria-expanded="true"] .sidebar-chevron {
-            transform: rotate(180deg);
-        }
-
-        /* --- NOWOCZESNE PODMENU (Submenu bez kresek) --- */
-        .sidebar-submenu {
-            list-style: none;
-            padding: 0 0 0 0.5rem;
-            margin: 2px 0 6px 0;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            border-left: 1.5px solid var(--sidebar-border);
-            margin-left: 1.25rem;
-        }
-
-        .sidebar-sublink {
-            display: flex;
-            align-items: center;
-            gap: 0.55rem;
-            padding: 0.42rem 0.65rem;
-            color: var(--text-muted);
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 0.83rem;
-            border-radius: 8px;
-            transition: all 0.15s ease;
-        }
-
-        .sidebar-sublink:hover {
-            color: var(--text-main);
-            background-color: var(--hover-bg);
-        }
-
-        .sidebar-sublink.active {
-            background-color: var(--active-item-bg);
-            color: var(--active-item-color);
-            font-weight: 600;
-            box-shadow: var(--active-item-shadow);
-        }
-
-        .sublink-icon {
-            font-size: 0.95rem;
-            line-height: 1;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 18px;
-        }
-
-        /* --- DOLNA SEKCJA / PROFIL --- */
-        .sidebar-footer {
-            padding: 0.85rem;
-            border-top: 1px solid var(--sidebar-border);
-            background-color: var(--sidebar-bg);
-        }
-
-        .user-profile-widget {
-            display: flex;
-            align-items: center;
-            gap: 0.65rem;
-            padding: 0.5rem 0.65rem;
-            background-color: var(--hover-bg);
-            border: 1px solid var(--sidebar-border);
-            border-radius: 12px;
-        }
-
-        .user-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #0284c7, #2563eb);
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 0.8rem;
-            flex-shrink: 0;
-        }
-
-        .user-meta {
-            flex-grow: 1;
-            min-width: 0;
-        }
-
-        .user-name {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: var(--text-main);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            line-height: 1.2;
-        }
-
-        .user-role {
-            font-size: 0.70rem;
-            color: var(--text-muted);
-            line-height: 1.1;
-        }
-
-        .user-actions {
-            display: flex;
-            align-items: center;
-            gap: 2px;
-            flex-shrink: 0;
-        }
-
-        .sidebar-action-btn {
-            width: 28px;
-            height: 28px;
-            border-radius: 7px;
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.88rem;
-            transition: all 0.15s ease;
-            cursor: pointer;
-            text-decoration: none;
-        }
-
-        .sidebar-action-btn:hover {
-            background-color: var(--active-item-bg);
-            color: var(--text-main);
-            box-shadow: var(--active-item-shadow);
-        }
-
-        /* =========================================
-           GŁÓWNA ZAWARTOŚĆ & RESPONSYWNOŚĆ
-           ========================================= */
-        .main-content {
-            margin-left: var(--sidebar-width);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            transition: margin-left 0.3s ease-in-out;
-        }
-
-        .top-navbar {
-            background-color: var(--bs-body-bg);
-            border-bottom: 1px solid var(--bs-border-color);
-            padding: 0.75rem 1.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: sticky;
-            top: 0;
-            z-index: 1020;
-            backdrop-filter: blur(10px);
-        }
-
-        /* =========================================
-           DOLNY PASEK MOBILNY (Bottom Navigation Dock)
-           ========================================= */
-        .mobile-bottom-nav {
-            display: none;
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
-            padding-bottom: env(safe-area-inset-bottom);
-            background-color: var(--bottom-nav-bg);
-            border-top: 1px solid var(--bottom-nav-border);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            box-shadow: var(--bottom-nav-shadow);
-            z-index: 1030;
-            justify-content: space-around;
-            align-items: center;
-        }
-
-        .mobile-nav-item {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 0.72rem;
-            font-weight: 600;
-            padding: 8px 0;
-            min-height: 52px;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            background: none;
-            border: none;
-            outline: none;
-            position: relative;
-        }
-
-        .mobile-nav-item i {
-            font-size: 1.3rem;
-            margin-bottom: 3px;
-            transition: transform 0.2s ease, color 0.2s ease;
-        }
-
-        .mobile-nav-item:active i {
-            transform: scale(0.88);
-        }
-
-        .mobile-nav-item.active {
-            color: var(--bs-primary);
-        }
-
-        .mobile-nav-item.active i {
-            transform: translateY(-2px);
-        }
-
-        /* =========================================
-           MOBILE SMARTPHONE OPTIMIZATIONS (<992px)
-           ========================================= */
-        @media (max-width: 991.98px) {
-            .sidebar {
-                transform: translateX(-100%);
-                border-top-right-radius: 0;
-                box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
-            }
-            .sidebar.show {
-                transform: translateX(0);
-            }
-            .main-content {
-                margin-left: 0;
-                padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 20px) !important;
-            }
-            .mobile-bottom-nav {
-                display: flex;
-            }
-            .sidebar-overlay {
-                position: fixed;
-                top: 0; left: 0; right: 0; bottom: 0;
-                background: rgba(0, 0, 0, 0.6);
-                backdrop-filter: blur(4px);
-                -webkit-backdrop-filter: blur(4px);
-                z-index: 1040;
-                display: none;
-                opacity: 0;
-                transition: opacity 0.3s ease;
-            }
-            .sidebar-overlay.show {
-                display: block;
-                opacity: 1;
-            }
-            
-            /* Zapobieganie wymuszonemu przybliżaniu na iPhone (Font size >= 16px) */
-            input, select, textarea {
-                font-size: 16px !important;
-            }
-
-            /* Dotykowe powiększone elementy interaktywne */
-            .btn, .form-control, .form-select {
-                min-height: 42px;
-            }
-
-            .table-responsive {
-                -webkit-overflow-scrolling: touch;
-                border-radius: 12px;
-            }
-        }
-    </style>
+    <title>{% block title %}Gabinet kolekcjonera{% endblock %}</title>
+    <script>
+        /* Motyw ustawiany przed narysowaniem strony — bez mignięcia jasnego tła */
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-bs-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
+    <link rel="preload" href="{% static 'fonts/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'fonts/Fraunces-Variable.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body>
+<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/budzet/' in request.path %}budget-mode acc-budget{% elif '/galeria/' in request.path %}acc-gallery{% endif %}">
 
-    <!-- Ciemne tło na telefonie (Overlay) -->
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- Boczne menu (Sidebar) -->
-    <nav class="sidebar" id="sidebar">
-        
-        <!-- Marka / Logo -->
-        <div class="sidebar-header">
-            <a href="{% if user.is_authenticated %}{% url 'home' %}{% else %}{% url 'login' %}{% endif %}" class="sidebar-brand">
-                <div class="sidebar-brand-icon">
-                    <i class="bi bi-stack"></i>
-                </div>
-                <div>
-                    <span class="brand-title">Data Hub</span>
-                    <span class="brand-subtitle">Kolekcje & Portfolio</span>
-                </div>
-            </a>
-            <button class="btn btn-sm btn-link text-body d-lg-none ms-auto text-decoration-none fs-5 p-0" id="closeSidebarBtn" aria-label="Zamknij menu">✕</button>
-        </div>
-
-        <!-- Menu nawigacji (scrollowalne) -->
-        <div class="sidebar-scrollable">
-            <ul class="sidebar-menu">
-                
-                {% if user.is_authenticated %}
-                    <!-- SEKCJA 1: GŁÓWNE -->
-                    <li class="sidebar-section-label">GŁÓWNE</li>
-                    <li class="menu-item">
-                        <a href="{% url 'home' %}" class="sidebar-link {% if request.path == '/' %}active{% endif %}">
-                            <i class="bi bi-grid-1x2 sidebar-icon"></i>
-                            <span>Strona Główna</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'cv_view' %}" class="sidebar-link {% if '/cv/' in request.path %}active{% endif %}">
-                            <i class="bi bi-file-earmark-person sidebar-icon"></i>
-                            <span>Moje CV</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'portfolio_gallery' %}" class="sidebar-link {% if '/galeria/' in request.path %}active{% endif %}">
-                            <i class="bi bi-camera sidebar-icon"></i>
-                            <span>Portfolio Foto</span>
-                        </a>
-                    </li>
-
-                    <!-- SEKCJA 2: KOLEKCJE -->
-                    <li class="sidebar-section-label mt-3 d-flex align-items-center justify-content-between">
-                        <span>KOLEKCJE</span>
-                        <span class="badge rounded-pill" style="background: var(--badge-bg); color: var(--badge-color); font-size: 0.65rem;">8</span>
-                    </li>
-                    <li class="menu-item">
-                        <a href="#kolekcjeCollapse" class="sidebar-link {% if '/kolekcje/' in request.path %}active-parent{% endif %}" data-bs-toggle="collapse" aria-expanded="true">
-                            <i class="bi bi-collection sidebar-icon"></i>
-                            <span>Zbiory & Archiwa</span>
-                            <i class="bi bi-chevron-down sidebar-chevron"></i>
-                        </a>
-                        
-                        <!-- Nowoczesne podmenu z mini-ikonami (aktywne na wszystkich podstronach) -->
-                        <div class="collapse show" id="kolekcjeCollapse">
-                            <ul class="sidebar-submenu">
-                                <li>
-                                    <a href="{% url 'book_list' %}" class="sidebar-sublink {% if 'ksiazki' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">📖</span>
-                                        <span>Książki</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'vinyl_list' %}" class="sidebar-sublink {% if 'winyle' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">🎵</span>
-                                        <span>Płyty winylowe</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'porcelain_list' %}" class="sidebar-sublink {% if 'porcelana' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">☕</span>
-                                        <span>Porcelana</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'video_game_list' %}" class="sidebar-sublink {% if 'gry-wideo' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">🎮</span>
-                                        <span>Gry wideo</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'digital_game_list' %}" class="sidebar-sublink {% if 'gry-cyfrowe' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">☁️</span>
-                                        <span>Gry cyfrowe</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'board_game_list' %}" class="sidebar-sublink {% if 'planszowki' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">🎲</span>
-                                        <span>Gry planszowe</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'console_list' %}" class="sidebar-sublink {% if 'konsole' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">🕹️</span>
-                                        <span>Konsole i Akcesoria</span>
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'antique_list' %}" class="sidebar-sublink {% if 'antyki' in request.path %}active{% endif %}">
-                                        <span class="sublink-icon">🕰️</span>
-                                        <span>Inne Antyki</span>
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </li>
-
-                    <!-- SEKCJA 3: FINANSE & BUDŻET -->
-                    <li class="sidebar-section-label mt-3">FINANSE</li>
-                    <li class="menu-item">
-                        <a href="{% url 'budget_dashboard' %}" class="sidebar-link {% if '/budzet/' in request.path and 'transakcje' not in request.path and 'konta' not in request.path and 'ustawienia' not in request.path and 'planowane' not in request.path and 'pensje' not in request.path %}active{% endif %}">
-                            <i class="bi bi-wallet2 sidebar-icon text-primary"></i>
-                            <span>Budżet Domowy</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'planned_income_list' %}" class="sidebar-link {% if 'budzet/pensje' in request.path %}active{% endif %}">
-                            <i class="bi bi-calendar-check sidebar-icon text-success"></i>
-                            <span>Prognoza Pensji</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'planned_expense_list' %}" class="sidebar-link {% if 'budzet/planowane' in request.path %}active{% endif %}">
-                            <i class="bi bi-cart-check sidebar-icon text-warning"></i>
-                            <span>Planowane Zakupy</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'transaction_list' %}" class="sidebar-link {% if 'budzet/transakcje' in request.path %}active{% endif %}">
-                            <i class="bi bi-receipt sidebar-icon"></i>
-                            <span>Transakcje</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'account_list' %}" class="sidebar-link {% if 'budzet/konta' in request.path %}active{% endif %}">
-                            <i class="bi bi-credit-card-2-front sidebar-icon"></i>
-                            <span>Konta & Portfele</span>
-                        </a>
-                    </li>
-                    <li class="menu-item">
-                        <a href="{% url 'budget_settings' %}" class="sidebar-link {% if 'budzet/ustawienia' in request.path %}active{% endif %}">
-                            <i class="bi bi-sliders sidebar-icon"></i>
-                            <span>Ustawienia & Limity</span>
-                        </a>
-                    </li>
-
-                    <!-- SEKCJA 4: SYSTEM -->
-                    <li class="sidebar-section-label mt-3">SYSTEM</li>
-                    {% if user.is_superuser %}
-                    <li class="menu-item">
-                        <a href="{% url 'user_list' %}" class="sidebar-link {% if 'uzytkownicy' in request.path %}active{% endif %}">
-                            <i class="bi bi-people sidebar-icon"></i>
-                            <span>Użytkownicy</span>
-                        </a>
-                    </li>
-                    {% endif %}
-                    {% if user.is_superuser or user.is_staff %}
-                    <li class="menu-item">
-                        <a href="{% url 'download_backup_zip' %}" class="sidebar-link" title="Pobierz archiwum ZIP z bazą i zdjęciami">
-                            <i class="bi bi-cloud-arrow-down sidebar-icon"></i>
-                            <span>Kopia zapasowa</span>
-                        </a>
-                    </li>
-                    {% endif %}
-                {% else %}
-                    <li class="sidebar-section-label">DOSTĘP</li>
-                    <li class="menu-item">
-                        <a href="{% url 'login' %}" class="sidebar-link active">
-                            <i class="bi bi-box-arrow-in-right sidebar-icon"></i>
-                            <span>Panel Logowania</span>
-                        </a>
-                    </li>
-                {% endif %}
-
-            </ul>
-        </div>
-
-        <!-- Dolna sekcja: Zintegrowany Widget Profilu & Motywu -->
-        <div class="sidebar-footer">
-            {% if user.is_authenticated %}
-                <div class="user-profile-widget">
-                    <div class="user-avatar">
-                        {{ user.username|slice:":2"|upper }}
-                    </div>
-                    <div class="user-meta">
-                        <div class="user-name" title="{{ user.username }}">{{ user.username }}</div>
-                        <div class="user-role">{% if user.is_superuser or user.is_staff %}Administrator{% else %}Użytkownik{% endif %}</div>
-                    </div>
-                    <div class="user-actions">
-                        <button id="themeToggleBtn" class="sidebar-action-btn" title="Zmień motyw" aria-label="Zmień motyw">
-                            <span id="themeIcon">🌙</span>
-                        </button>
-                        <a href="{% url 'logout' %}" class="sidebar-action-btn text-danger" title="Wyloguj się" aria-label="Wyloguj się">
-                            <i class="bi bi-box-arrow-right"></i>
-                        </a>
-                    </div>
-                </div>
-            {% else %}
-                <div class="d-flex align-items-center justify-content-between gap-2 p-1">
-                    <button id="themeToggleBtn" class="sidebar-action-btn" title="Zmień motyw">
-                        <span id="themeIcon">🌙</span>
-                    </button>
-                    <a href="{% url 'login' %}" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Logowanie
-                    </a>
-                </div>
-            {% endif %}
-        </div>
-    </nav>
-
-    <!-- Główna zawartość strony -->
-    <div class="main-content">
-        <!-- Górny pas nawigacyjny -->
-        <header class="top-navbar">
-            <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-outline-secondary btn-sm d-lg-none rounded-3 px-2 py-1 shadow-none" id="openSidebarBtn" aria-label="Otwórz menu">
-                    <i class="bi bi-list fs-5"></i>
-                </button>
-                <a href="{% url 'home' %}" class="fw-bold text-decoration-none text-body d-flex align-items-center gap-2 fs-6">
-                    <div class="bg-primary text-white rounded-2 d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; font-size: 0.85rem;">
-                        <i class="bi bi-layers-fill"></i>
-                    </div>
-                    <span class="d-none d-sm-inline">Data Hub</span>
-                </a>
-            </div>
-            
-            <div class="d-flex align-items-center gap-2">
-                <!-- Szybki przełącznik motywu na telefonie -->
-                <button id="quickThemeToggleBtn" class="btn btn-sm btn-outline-secondary rounded-circle d-lg-none d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;" title="Zmień motyw">
-                    <span id="quickThemeIcon">🌙</span>
-                </button>
-
-                {% if user.is_authenticated %}
-                    <div class="dropdown">
-                        <button class="btn btn-sm btn-light border rounded-pill d-flex align-items-center gap-2 px-3 py-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 24px; height: 24px; font-size: 0.75rem;">
-                                {{ user.username|slice:":2"|upper }}
-                            </div>
-                            <span class="small fw-semibold d-none d-md-inline">{{ user.username }}</span>
-                            <i class="bi bi-chevron-down small text-muted"></i>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow-sm rounded-3 border-0 py-2">
-                            <li><h6 class="dropdown-header small text-uppercase">Zalogowano jako</h6></li>
-                            <li><span class="dropdown-item-text fw-bold text-body">{{ user.username }}</span></li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            {% if user.is_superuser %}<li><a class="dropdown-item small" href="{% url 'user_list' %}"><i class="bi bi-people me-2"></i>Użytkownicy</a></li>{% endif %}
-                            <!-- Link do CV usunięty -->
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item small text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Wyloguj się</a></li>
-                        </ul>
-                    </div>
-                {% else %}
-                    <a href="{% url 'login' %}" class="btn btn-primary btn-sm rounded-pill px-3 py-1 fw-semibold">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Zaloguj
-                    </a>
-                {% endif %}
-            </div>
-        </header>
-
-        <!-- Powiadomienia Messages -->
-        {% if messages %}
-            <div class="container-fluid px-3 px-md-4 pt-3">
-                {% for message in messages %}
-                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show rounded-4 shadow-sm py-2 px-3 mb-2" role="alert">
-                        <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill text-success{% elif message.tags == 'error' %}bi-exclamation-triangle-fill text-danger{% else %}bi-info-circle-fill text-info{% endif %} me-2"></i>
-                        {{ message }}
-                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Zamknij"></button>
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-
-        <!-- Dynamiczna treść widoków -->
-        <main class="flex-grow-1 p-2 p-sm-3 p-md-4">
-            {% block content %}
-            {% endblock %}
-        </main>
+{% if user.is_authenticated %}
+<!-- ======================= MENU BOCZNE ======================= -->
+<nav class="sidebar" id="sidebar" aria-label="Menu główne">
+    <div class="sidebar-header">
+        <a href="{% url 'home' %}" class="brand">
+            <span class="brand-mark">G</span>
+            <span>
+                <span class="brand-name d-block">Gabinet</span>
+                <span class="brand-sub">kolekcje · finanse · portfolio</span>
+            </span>
+        </a>
+        <button class="icon-btn d-lg-none" id="closeSidebarBtn" aria-label="Zamknij menu"><i class="bi bi-x-lg"></i></button>
     </div>
 
-    <!-- =========================================
-         DOLNY PASEK NAWIGACYJNY (Smartfon Dock)
-         ========================================= -->
+    <button type="button" class="sidebar-search" data-open-search>
+        <i class="bi bi-search"></i> Szukaj w kolekcjach <span class="kbd">Ctrl K</span>
+    </button>
+
+    <div class="sidebar-scroll">
+        <a href="{% url 'home' %}" class="nav-link-app {% if request.path == '/' %}active{% endif %}"><i class="bi bi-house-door"></i> Mój gabinet</a>
+
+        <div class="nav-section">Kolekcje <span class="float-end fw-semibold" style="letter-spacing:0">{{ nav_total_items }}</span></div>
+        {% for c in nav_collections %}
+            <a href="{% url c.url %}" class="nav-link-app acc-{{ c.key }} {% if active_collection == c.key %}active{% endif %}">
+                <i class="bi {{ c.icon }}"></i> {{ c.name }} <span class="count">{{ c.count }}</span>
+            </a>
+        {% endfor %}
+
+        <div class="nav-section">Finanse</div>
+        <div class="acc-budget">
+            <a href="{% url 'budget_dashboard' %}" class="nav-link-app {% if request.resolver_match.url_name == 'budget_dashboard' %}active{% endif %}"><i class="bi bi-pie-chart"></i> Budżet domowy</a>
+            <a href="{% url 'transaction_list' %}" class="nav-link-app {% if 'budzet/transakcje' in request.path %}active{% endif %}"><i class="bi bi-arrow-left-right"></i> Transakcje</a>
+            <a href="{% url 'planned_income_list' %}" class="nav-link-app {% if 'budzet/pensje' in request.path %}active{% endif %}"><i class="bi bi-calendar3"></i> Prognoza pensji</a>
+            <a href="{% url 'planned_expense_list' %}" class="nav-link-app {% if 'budzet/planowane' in request.path %}active{% endif %}"><i class="bi bi-cart3"></i> Planowane zakupy</a>
+            <a href="{% url 'account_list' %}" class="nav-link-app {% if 'budzet/konta' in request.path %}active{% endif %}"><i class="bi bi-wallet2"></i> Konta</a>
+            <a href="{% url 'budget_settings' %}" class="nav-link-app {% if 'budzet/ustawienia' in request.path %}active{% endif %}"><i class="bi bi-sliders"></i> Limity i kategorie</a>
+        </div>
+
+        <div class="nav-section">Portfolio</div>
+        <div class="acc-gallery">
+            <a href="{% url 'portfolio_gallery' %}" class="nav-link-app {% if '/galeria/' in request.path %}active{% endif %}"><i class="bi bi-images"></i> Galeria zdjęć</a>
+            <a href="{% url 'cv_view' %}" class="nav-link-app {% if '/cv/' in request.path %}active{% endif %}"><i class="bi bi-person-vcard"></i> Moje CV</a>
+        </div>
+
+        {% if user.is_superuser or user.is_staff %}
+            <div class="nav-section">System</div>
+            {% if user.is_superuser %}
+                <a href="{% url 'user_list' %}" class="nav-link-app {% if 'uzytkownicy' in request.path %}active{% endif %}"><i class="bi bi-people"></i> Użytkownicy</a>
+            {% endif %}
+            <a href="{% url 'download_backup_zip' %}" class="nav-link-app" title="Pobierz archiwum ZIP z bazą i zdjęciami"><i class="bi bi-download"></i> Kopia zapasowa</a>
+        {% endif %}
+    </div>
+
+    <div class="sidebar-footer">
+        <span class="avatar">{{ user.username|slice:":2"|upper }}</span>
+        <div class="flex-grow-1 lh-sm overflow-hidden">
+            <div class="fw-semibold text-truncate" style="font-size:.88rem">{{ user.username }}</div>
+            <div class="text-muted" style="font-size:.72rem">{% if user.is_superuser %}Administrator{% else %}Użytkownik{% endif %}</div>
+        </div>
+        <button class="icon-btn" data-theme-toggle title="Zmień motyw" aria-label="Zmień motyw"><i class="bi bi-moon-stars" data-theme-icon></i></button>
+        <a href="{% url 'logout' %}" class="icon-btn" title="Wyloguj się" aria-label="Wyloguj się"><i class="bi bi-box-arrow-right"></i></a>
+    </div>
+</nav>
+{% endif %}
+
+<!-- ======================= GŁÓWNA KOLUMNA ======================= -->
+<div class="main-content" {% if not user.is_authenticated %}style="margin-left:0"{% endif %}>
     {% if user.is_authenticated %}
-        <nav class="mobile-bottom-nav">
-            <!-- 1. Strona Główna -->
-            <a href="{% url 'home' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
-                <i class="bi bi-house-door{% if request.resolver_match.url_name == 'home' %}-fill{% endif %}"></i>
-                <span>Główna</span>
-            </a>
-
-            <!-- 2. Moje CV -->
-            <a href="{% url 'cv_view' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'cv_view' %}active{% endif %}">
-                <i class="bi bi-file-earmark-person{% if request.resolver_match.url_name == 'cv_view' %}-fill{% endif %}"></i>
-                <span>CV</span>
-            </a>
-
-            <!-- 3. Kolekcje (Wysuwany Bottom Sheet) -->
-            <button class="mobile-nav-item {% if 'kolekcje' in request.path %}active{% endif %}" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileCollectionsSheet" aria-controls="mobileCollectionsSheet">
-                <i class="bi bi-collection{% if 'kolekcje' in request.path %}-fill{% endif %}"></i>
-                <span>Kolekcje</span>
+    <header class="top-navbar">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+            <button class="icon-btn d-lg-none" id="openSidebarBtn" aria-label="Otwórz menu"><i class="bi bi-list"></i></button>
+            <button type="button" class="top-search" data-open-search aria-label="Szukaj">
+                <i class="bi bi-search"></i> <span class="text-truncate">Szukaj książki, płyty, gry…</span> <span class="kbd d-none d-md-inline">Ctrl K</span>
             </button>
-
-            <!-- 4. Portfolio Foto -->
-            <a href="{% url 'portfolio_gallery' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'portfolio_gallery' %}active{% endif %}">
-                <i class="bi bi-camera{% if request.resolver_match.url_name == 'portfolio_gallery' %}-fill{% endif %}"></i>
-                <span>Galeria</span>
-            </a>
-
-            <!-- 5. Więcej / Profil -->
-            <button class="mobile-nav-item" type="button" id="mobileMenuBtn">
-                <i class="bi bi-grid"></i>
-                <span>Więcej</span>
-            </button>
-        </nav>
-
-        <!-- Wysuwany Dolny Panel Kolekcji (Bottom Sheet) -->
-        <div class="offcanvas offcanvas-bottom rounded-top-4 border-0 shadow-lg" tabindex="-1" id="mobileCollectionsSheet" aria-labelledby="mobileCollectionsSheetLabel" style="max-height: 75vh; background-color: var(--sidebar-bg);">
-            <div class="offcanvas-header pb-2 border-bottom" style="border-color: var(--sidebar-border) !important;">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded-3 p-2 d-flex align-items-center justify-content-center text-white" style="width: 32px; height: 32px; background: linear-gradient(135deg, #0284c7, #2563eb);">
-                        <i class="bi bi-collection-fill fs-6"></i>
-                    </div>
-                    <div>
-                        <h5 class="offcanvas-title fw-bold text-body fs-6 mb-0" id="mobileCollectionsSheetLabel">Kolekcje i Zbiory</h5>
-                        <span class="text-muted" style="font-size: 0.70rem;">Wszystkie 8 kategorii zbiorów</span>
-                    </div>
-                </div>
-                <button type="button" class="btn-close text-reset shadow-none" data-bs-dismiss="offcanvas" aria-label="Zamknij"></button>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="dropdown d-none d-sm-block">
+                <button class="btn btn-primary btn-sm px-3 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-plus-lg me-1"></i>Dodaj
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    {% for c in nav_collections %}
+                        <li><a class="dropdown-item acc-{{ c.key }} d-flex align-items-center gap-2" href="{% url c.add_url %}"><i class="bi {{ c.icon }}" style="color:var(--accent)"></i>{{ c.name }}</a></li>
+                    {% endfor %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item acc-budget d-flex align-items-center gap-2" href="{% url 'transaction_create' %}"><i class="bi bi-receipt" style="color:var(--accent)"></i>Transakcja</a></li>
+                </ul>
             </div>
-            <div class="offcanvas-body p-3">
-                <div class="row g-2">
-                    <!-- Książki -->
-                    <div class="col-6">
-                        <a href="{% url 'book_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'ksiazki' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">📖</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Książki</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Katalog & okładki</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Płyty Winylowe -->
-                    <div class="col-6">
-                        <a href="{% url 'vinyl_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'winyle' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">🎵</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Winyle</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Muzyka & wydania</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Porcelana -->
-                    <div class="col-6">
-                        <a href="{% url 'porcelain_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'porcelana' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">☕</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Porcelana</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Sygnatury & stan</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Gry Wideo -->
-                    <div class="col-6">
-                        <a href="{% url 'video_game_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'gry-wideo' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">🎮</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Gry Wideo</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Pudełkowe</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Gry Cyfrowe -->
-                    <div class="col-6">
-                        <a href="{% url 'digital_game_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'gry-cyfrowe' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">☁️</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Gry Cyfrowe</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Steam & inne</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Gry Planszowe -->
-                    <div class="col-6">
-                        <a href="{% url 'board_game_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'planszowki' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">🎲</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Planszówki</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Karciane & plansze</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Konsole i Akcesoria -->
-                    <div class="col-6">
-                        <a href="{% url 'console_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'konsole' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">🕹️</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Konsole</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Sprzęt & retro</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Inne Antyki -->
-                    <div class="col-6">
-                        <a href="{% url 'antique_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-body text-decoration-none text-body shadow-sm h-100 transition-all {% if 'antyki' in request.path %}border-primary{% endif %}">
-                            <span class="fs-4">🕰️</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate">Antyki</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Ozdoby & meble</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Finanse & Budżet -->
-                    <div class="col-6 mt-2">
-                        <a href="{% url 'budget_dashboard' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-success bg-opacity-10 text-decoration-none text-body shadow-sm h-100 transition-all {% if '/budzet/' in request.path and 'planowane' not in request.path %}border-success{% endif %}">
-                            <span class="fs-4">💰</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate text-success">Budżet</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Finanse & konta</span>
-                            </div>
-                        </a>
-                    </div>
-                    <!-- Planowane Zakupy -->
-                    <div class="col-6 mt-2">
-                        <a href="{% url 'planned_expense_list' %}" class="d-flex align-items-center gap-2 p-2.5 rounded-3 border bg-warning bg-opacity-10 text-decoration-none text-body shadow-sm h-100 transition-all {% if 'planowane' in request.path %}border-warning{% endif %}">
-                            <span class="fs-4">🎯</span>
-                            <div class="overflow-hidden">
-                                <span class="fw-bold small d-block text-truncate text-warning">Planowane</span>
-                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;">Cele & wishlist</span>
-                            </div>
-                        </a>
-                    </div>
+            <button class="icon-btn d-lg-none" data-theme-toggle title="Zmień motyw" aria-label="Zmień motyw"><i class="bi bi-moon-stars" data-theme-icon></i></button>
+        </div>
+    </header>
+    {% endif %}
+
+    {% if messages %}
+        <div class="px-3 px-md-4 pt-3" style="max-width:1480px;margin:0 auto;width:100%">
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show py-2 px-3 mb-2 d-flex align-items-center gap-2" role="alert">
+                    <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill text-success{% elif message.tags == 'error' %}bi-exclamation-triangle-fill text-danger{% elif message.tags == 'warning' %}bi-exclamation-circle-fill text-warning{% else %}bi-info-circle-fill text-info{% endif %}"></i>
+                    <span>{{ message }}</span>
+                    <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                 </div>
-            </div>
+            {% endfor %}
         </div>
     {% endif %}
 
-    <!-- Bootstrap 5 JS Bundle -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <main class="page-main">
+        {% block content %}
+        {% endblock %}
+    </main>
+</div>
 
-    <!-- Skrypty UI -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            // -- OBSŁUGA MOTYWU JASNY/CIEMNY --
-            const themeBtn = document.getElementById('themeToggleBtn');
-            const quickThemeBtn = document.getElementById('quickThemeToggleBtn');
-            const themeIcon = document.getElementById('themeIcon');
-            const quickThemeIcon = document.getElementById('quickThemeIcon');
-            const themeText = document.getElementById('themeText');
-            const htmlElement = document.documentElement;
+{% if user.is_authenticated %}
+<!-- ======================= TELEFON: DOLNY PASEK + PRZYCISK „+” ======================= -->
+<nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
+    <a href="{% url 'home' %}" class="mobile-nav-item {% if request.path == '/' %}active{% endif %}"><i class="bi bi-house-door"></i>Gabinet</a>
+    <button class="mobile-nav-item {% if active_collection %}active{% endif %}" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileCollectionsSheet"><i class="bi bi-grid-3x3-gap"></i>Kolekcje</button>
+    <button class="mobile-nav-item" type="button" data-open-search><i class="bi bi-search"></i>Szukaj</button>
+    <a href="{% url 'budget_dashboard' %}" class="mobile-nav-item {% if '/budzet/' in request.path %}active{% endif %}"><i class="bi bi-pie-chart"></i>Budżet</a>
+    <button class="mobile-nav-item" type="button" id="mobileMenuBtn"><i class="bi bi-list"></i>Menu</button>
+</nav>
 
-            const savedTheme = localStorage.getItem('theme') || 'light';
-            htmlElement.setAttribute('data-bs-theme', savedTheme);
-            updateButtonUI(savedTheme);
+<button class="fab" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileAddSheet" aria-label="Dodaj"><i class="bi bi-plus-lg"></i></button>
 
-            function toggleTheme() {
-                let currentTheme = htmlElement.getAttribute('data-bs-theme');
-                let newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-                
-                htmlElement.setAttribute('data-bs-theme', newTheme);
-                localStorage.setItem('theme', newTheme);
-                updateButtonUI(newTheme);
-            }
+<div class="offcanvas offcanvas-bottom h-auto" tabindex="-1" id="mobileCollectionsSheet" aria-labelledby="mobileCollectionsLabel" style="border-radius: var(--r-xl) var(--r-xl) 0 0">
+    <div class="offcanvas-header pb-2">
+        <h5 class="offcanvas-title" id="mobileCollectionsLabel">Kolekcje</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Zamknij"></button>
+    </div>
+    <div class="offcanvas-body pt-0 pb-4">
+        <div class="sheet-grid">
+            {% for c in nav_collections %}
+                <a href="{% url c.url %}" class="sheet-tile acc-{{ c.key }}"><i class="bi {{ c.icon }}"></i>{{ c.name }}<span class="text-muted fw-normal">{{ c.count }}</span></a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
 
-            if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
-            if (quickThemeBtn) quickThemeBtn.addEventListener('click', toggleTheme);
+<div class="offcanvas offcanvas-bottom h-auto" tabindex="-1" id="mobileAddSheet" aria-labelledby="mobileAddLabel" style="border-radius: var(--r-xl) var(--r-xl) 0 0">
+    <div class="offcanvas-header pb-2">
+        <h5 class="offcanvas-title" id="mobileAddLabel">Dodaj do zbiorów</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Zamknij"></button>
+    </div>
+    <div class="offcanvas-body pt-0 pb-4">
+        <div class="sheet-grid">
+            {% for c in nav_collections %}
+                <a href="{% url c.add_url %}" class="sheet-tile acc-{{ c.key }}"><i class="bi {{ c.icon }}"></i>{{ c.name }}</a>
+            {% endfor %}
+            <a href="{% url 'transaction_create' %}" class="sheet-tile acc-budget"><i class="bi bi-receipt"></i>Transakcja</a>
+        </div>
+        <p class="small text-muted mt-3 mb-0"><i class="bi bi-camera me-1"></i>W formularzach możesz od razu zrobić zdjęcie aparatem telefonu, a książkę dodać po numerze ISBN.</p>
+    </div>
+</div>
 
-            function updateButtonUI(theme) {
-                if (theme === 'dark') {
-                    if(themeIcon) themeIcon.textContent = '☀️';
-                    if(quickThemeIcon) quickThemeIcon.textContent = '☀️';
-                    if(themeText) themeText.textContent = 'Tryb jasny';
-                } else {
-                    if(themeIcon) themeIcon.textContent = '🌙';
-                    if(quickThemeIcon) quickThemeIcon.textContent = '🌙';
-                    if(themeText) themeText.textContent = 'Tryb ciemny';
-                }
-            }
+<!-- ======================= WYSZUKIWARKA GLOBALNA ======================= -->
+<div class="modal fade cmdk" id="searchModal" tabindex="-1" aria-label="Wyszukiwarka" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="cmdk-input-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" class="cmdk-input" id="searchInput" placeholder="Szukaj we wszystkich kolekcjach…" autocomplete="off" aria-label="Szukaj">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="cmdk-results" id="searchResults">
+                <div class="cmdk-empty">Wpisz co najmniej 2 znaki — tytuł, autora, wykonawcę, sygnaturę, ISBN…</div>
+            </div>
+            <div class="cmdk-foot d-none d-md-flex"><span><span class="kbd">↑</span> <span class="kbd">↓</span> wybór</span><span><span class="kbd">Enter</span> otwórz</span><span><span class="kbd">Esc</span> zamknij</span></div>
+        </div>
+    </div>
+</div>
 
-            // -- OBSŁUGA BOCZNEGO MENU NA TELEFONACH --
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            const openBtn = document.getElementById('openSidebarBtn');
-            const closeBtn = document.getElementById('closeSidebarBtn');
-            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+<!-- ======================= PANEL SZCZEGÓŁÓW PRZEDMIOTU ======================= -->
+<div class="offcanvas offcanvas-end detail-panel" tabindex="-1" id="detailPanel" aria-labelledby="detailPanelLabel">
+    <div class="offcanvas-header">
+        <span class="eyebrow" id="detailPanelLabel" style="color:var(--accent)">Szczegóły</span>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Zamknij"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="detail-media" id="detailMedia"></div>
+        <div class="detail-body" id="detailBody"></div>
+    </div>
+</div>
+{% endif %}
 
-            function toggleSidebar() {
-                sidebar.classList.toggle('show');
-                overlay.classList.toggle('show');
-            }
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const html = document.documentElement;
 
-            if(openBtn) openBtn.addEventListener('click', toggleSidebar);
-            if(mobileMenuBtn) mobileMenuBtn.addEventListener('click', toggleSidebar);
-            if(closeBtn) closeBtn.addEventListener('click', toggleSidebar);
-            if(overlay) overlay.addEventListener('click', toggleSidebar);
+    /* ---------- Motyw jasny / ciemny ---------- */
+    function paintThemeIcons() {
+        const dark = html.getAttribute('data-bs-theme') === 'dark';
+        document.querySelectorAll('[data-theme-icon]').forEach(i => { i.className = 'bi ' + (dark ? 'bi-sun' : 'bi-moon-stars'); });
+    }
+    document.querySelectorAll('[data-theme-toggle]').forEach(btn => btn.addEventListener('click', () => {
+        const next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', next);
+        try { localStorage.setItem('theme', next); } catch (e) {}
+        paintThemeIcons();
+    }));
+    paintThemeIcons();
+
+    /* ---------- Menu boczne na telefonie ---------- */
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    function toggleSidebar() { if (!sidebar) return; sidebar.classList.toggle('show'); overlay.classList.toggle('show'); }
+    ['openSidebarBtn', 'closeSidebarBtn', 'mobileMenuBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('click', toggleSidebar); });
+    if (overlay) overlay.addEventListener('click', toggleSidebar);
+
+    /* ---------- Zarys ładowania zdjęć ---------- */
+    document.querySelectorAll('img[loading="lazy"]').forEach(img => {
+        if (img.complete) img.classList.add('loaded');
+        else img.addEventListener('load', () => img.classList.add('loaded'), { once: true });
+    });
+
+    /* ---------- Wyszukiwarka globalna (Ctrl+K) ---------- */
+    const modalEl = document.getElementById('searchModal');
+    if (modalEl) {
+        const modal = new bootstrap.Modal(modalEl);
+        const input = document.getElementById('searchInput');
+        const results = document.getElementById('searchResults');
+        let timer = null, active = -1, lastQuery = '';
+
+        document.querySelectorAll('[data-open-search]').forEach(b => b.addEventListener('click', () => modal.show()));
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); modal.show(); }
+            else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { e.preventDefault(); modal.show(); }
         });
-    </script>
+        modalEl.addEventListener('shown.bs.modal', () => { input.focus(); input.select(); });
+
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        function render(data) {
+            active = -1;
+            if (!data.groups.length) { results.innerHTML = `<div class="cmdk-empty">Nic nie znaleziono dla „${esc(data.query)}”.</div>`; return; }
+            results.innerHTML = data.groups.map(g => `
+                <div class="acc-${esc(g.key)}">
+                    <div class="cmdk-group d-flex justify-content-between"><span><i class="bi ${esc(g.icon)} me-1" style="color:var(--accent)"></i>${esc(g.name)}</span><a href="${esc(g.more_url)}" class="text-muted text-decoration-none" style="letter-spacing:0;text-transform:none">wszystkie →</a></div>
+                    ${g.items.map(i => `
+                        <a class="cmdk-item" href="${esc(i.url)}">
+                            ${i.thumb ? `<img class="cmdk-thumb" src="${esc(i.thumb)}" alt="">` : `<span class="cmdk-thumb"><i class="bi ${esc(g.icon)}"></i></span>`}
+                            <span class="flex-grow-1 overflow-hidden">
+                                <span class="d-block text-truncate fw-semibold">${esc(i.title)}</span>
+                                <span class="cmdk-meta d-block text-truncate">${esc(i.meta)}</span>
+                            </span>
+                            <span class="catalog-no mb-0">${esc(i.catalog_no)}</span>
+                        </a>`).join('')}
+                </div>`).join('');
+        }
+
+        input.addEventListener('input', () => {
+            clearTimeout(timer);
+            const q = input.value.trim();
+            if (q.length < 2) { results.innerHTML = '<div class="cmdk-empty">Wpisz co najmniej 2 znaki — tytuł, autora, wykonawcę, sygnaturę, ISBN…</div>'; return; }
+            timer = setTimeout(() => {
+                lastQuery = q;
+                fetch(`{% url 'global_search' %}?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' })
+                    .then(r => r.json()).then(d => { if (d.query === lastQuery) render(d); })
+                    .catch(() => { results.innerHTML = '<div class="cmdk-empty">Nie udało się wyszukać. Spróbuj ponownie.</div>'; });
+            }, 180);
+        });
+
+        input.addEventListener('keydown', e => {
+            const items = [...results.querySelectorAll('.cmdk-item')];
+            if (!items.length) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); }
+            else if (e.key === 'Enter') { e.preventDefault(); (items[active] || items[0]).click(); return; }
+            else return;
+            items.forEach((el, i) => el.classList.toggle('active', i === active));
+            items[active].scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    /* ---------- Panel szczegółów: kliknięcie w kartę w siatce zdjęć ---------- */
+    const panelEl = document.getElementById('detailPanel');
+    if (panelEl) {
+        const panel = new bootstrap.Offcanvas(panelEl);
+        document.querySelectorAll('.photo-grid .card').forEach(card => {
+            const body = card.querySelector('.card-body');
+            if (!body) return;
+            body.style.cursor = 'pointer';
+            body.addEventListener('click', e => {
+                if (e.target.closest('a, button, input, select, label, form, [onclick]')) return;
+                const img = card.querySelector('img');
+                const media = document.getElementById('detailMedia');
+                media.innerHTML = '';
+                if (img) {
+                    const big = document.createElement('img');
+                    big.src = img.dataset.full || img.src;
+                    big.alt = img.alt || '';
+                    media.appendChild(big);
+                    media.style.display = '';
+                } else { media.style.display = 'none'; }
+                const clone = body.cloneNode(true);
+                clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+                clone.style.cursor = '';
+                document.getElementById('detailBody').replaceChildren(clone);
+                panel.show();
+            });
+        });
+    }
+});
+</script>
 </body>
 </html>

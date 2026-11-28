@@ -139,3 +139,71 @@ class HelperTests(TestCase):
                 Category(name='Inne wydatki', category_type='expense')]
         self.assertEqual(match_category('BAR Pod Lipą', 'expense', cats).name, 'Rozrywka & Wyjścia')
         self.assertEqual(match_category('Przelew dla Barbara', 'expense', cats).name, 'Inne wydatki')
+
+class RedesignTests(TestCase):
+    """Nowe elementy interfejsu: wyszukiwarka globalna, numery katalogowe, miniatury, strona główna."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('admin_test', 'a@example.com', 'Haslo-Testowe-123!')
+        self.client.force_login(self.admin)
+
+    def test_global_search(self):
+        VideoGame.objects.create(title='Wiedźmin 3', platform='PS4')
+        resp = self.client.get(reverse('global_search'), {'q': 'wied'})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['groups'][0]['key'], 'videogame')
+        self.assertEqual(data['groups'][0]['items'][0]['title'], 'Wiedźmin 3')
+        self.assertTrue(data['groups'][0]['items'][0]['catalog_no'].startswith('GRY-'))
+
+    def test_global_search_short_query(self):
+        resp = self.client.get(reverse('global_search'), {'q': 'w'})
+        self.assertEqual(resp.json()['groups'], [])
+
+    def test_catalog_no(self):
+        from library.templatetags.collection_tags import catalog_no
+        self.assertEqual(catalog_no(42, 'POR'), 'POR-0042')
+        self.assertEqual(catalog_no(None, 'POR'), '')
+
+    def test_home_shows_collections_and_value(self):
+        from decimal import Decimal
+        VideoGame.objects.create(title='Gra', platform='PC', price=Decimal('100'))
+        Porcelain.objects.create(name='Filiżanka', price='40 - 60 zł')
+        resp = self.client.get(reverse('home'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['total_value'], Decimal('140'))
+        self.assertContains(resp, 'coll-tile')
+
+    def test_thumbnail_is_generated(self):
+        import io, os, shutil, tempfile
+        from PIL import Image
+        from django.core.files.base import ContentFile
+        from django.test import override_settings
+        from library.templatetags.collection_tags import thumb
+        tmp = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=tmp, MEDIA_URL='/media/'):
+                buf = io.BytesIO()
+                Image.new('RGB', (2000, 1500), (40, 70, 120)).save(buf, 'PNG')
+                game = DigitalGame(title='Hades', platform='Steam')
+                game.cover_image.save('big.png', ContentFile(buf.getvalue()), save=True)
+                url = thumb(game.cover_image, 480)
+                self.assertTrue(url.startswith('/media/thumbs/480/'))
+                path = os.path.join(tmp, url[len('/media/'):])
+                with Image.open(path) as t:
+                    self.assertEqual(max(t.size), 480)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_progress_width_not_localized(self):
+        from budget.models import Category, MonthlyBudget, Transaction, Account
+        from decimal import Decimal
+        from django.utils import timezone
+        self.client.get(reverse('budget_dashboard'))  # tworzy domyślne konta
+        cat = Category.objects.filter(category_type='expense').first()
+        today = timezone.now().date()
+        MonthlyBudget.objects.create(category=cat, year=today.year, month=today.month, amount_limit=Decimal('300'))
+        Transaction.objects.create(account=Account.objects.first(), category=cat, transaction_type='expense',
+                                   amount=Decimal('100'), date=today, title='Test')
+        resp = self.client.get(reverse('budget_dashboard'))
+        self.assertContains(resp, 'width: 33.33%')

@@ -136,15 +136,15 @@
                                     </span>
                                 {% elif p.priority == 'high' %}
                                     <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                        🔴 Pilne / Wysoki
+                                        <span class="dot dot-bad" aria-hidden="true"></span> Pilne / Wysoki
                                     </span>
                                 {% elif p.priority == 'medium' %}
                                     <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                        🟡 Średni
+                                        <span class="dot dot-warn" aria-hidden="true"></span> Średni
                                     </span>
                                 {% else %}
                                     <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                        🟢 Niski
+                                        <span class="dot dot-ok" aria-hidden="true"></span> Niski
                                     </span>
                                 {% endif %}
                             </div>
@@ -182,7 +182,7 @@
                                         <span>{{ p.percentage_saved|floatformat:0 }}%</span>
                                     </div>
                                     <div class="progress rounded-pill" style="height: 5px;">
-                                        <div class="progress-bar bg-success rounded-pill" style="width: {{ p.percentage_saved }}%;"></div>
+                                        <div class="progress-bar bg-success rounded-pill" style="width: {{ p.percentage_saved|stringformat:".2f" }}%;"></div>
                                     </div>
                                 </div>
                             {% endif %}
@@ -253,7 +253,7 @@
                     <h6 class="fw-bold text-body">Brak planowanych zakupów</h6>
                     <p class="small mb-3">Dodaj swoje pierwsze cele zakupowe, klikając przycisk poniżej.</p>
                     <button type="button" class="btn btn-warning rounded-pill px-4 fw-semibold text-dark shadow-sm" data-bs-toggle="modal" data-bs-target="#newPlanModal">
-                        ➕ Zaplanuj pierwszy zakup
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Zaplanuj pierwszy zakup
                     </button>
                 </div>
             {% endfor %}
@@ -339,7 +339,7 @@
                 <div class="modal-footer border-top px-4 py-3">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
                     <button type="submit" class="btn btn-warning rounded-pill px-5 fw-semibold shadow-sm text-dark">
-                        💾 Zapisz w planach
+                        <i class="bi bi-floppy" aria-hidden="true"></i> Zapisz w planach
                     </button>
                 </div>
             </form>
