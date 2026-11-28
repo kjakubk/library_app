@@ -1,0 +1,161 @@
+{# Treść CV — wspólna dla edytora (editable=True) i publicznego podglądu (editable=False) #}
+{% load cv_tags %}
+<article class="cv-doc" lang="{{ lang }}">
+    <header class="cv-head" id="profil">
+        <div class="cv-head-text">
+            <h1 class="cv-name">{{ profile.full_name }}</h1>
+            {% if title %}<div class="cv-title">{{ title }}</div>{% endif %}
+            <div class="cv-contact">
+                {% if show_contact and profile.email %}<a href="mailto:{{ profile.email }}"><i class="bi bi-envelope"></i>{{ profile.email }}</a>{% endif %}
+                {% if show_contact and profile.phone %}<a href="tel:{{ profile.phone|cut:' ' }}"><i class="bi bi-telephone"></i>{{ profile.phone }}</a>{% endif %}
+                {% if profile.location %}<span><i class="bi bi-geo-alt"></i>{{ profile.location }}</span>{% endif %}
+                {% for link in links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer"><i class="bi {% if link.label == 'LinkedIn' %}bi-linkedin{% elif link.label == 'GitHub' %}bi-github{% else %}bi-globe{% endif %}"></i>{{ link.text }}</a>{% endfor %}
+            </div>
+        </div>
+        {% if show_photo and profile.avatar %}
+            <img src="{{ profile.avatar.url }}" alt="{{ profile.full_name }}" class="cv-photo">
+        {% endif %}
+        {% if editable %}<button type="button" class="cv-edit-btn" data-bs-toggle="modal" data-bs-target="#profileModal" title="Edytuj profil"><i class="bi bi-pencil"></i></button>{% endif %}
+    </header>
+
+    {% if summary_blocks or editable %}
+    <section class="cv-section" id="podsumowanie">
+        <h2 class="cv-h2">{{ labels.summary }}</h2>
+        {% for kind, value in summary_blocks %}
+            {% if kind == 'ul' %}<ul>{% for li in value %}<li>{{ li }}</li>{% endfor %}</ul>{% else %}<p>{{ value }}</p>{% endif %}
+        {% empty %}<p class="cv-empty">Dodaj kilka zdań o sobie w edycji profilu.</p>{% endfor %}
+    </section>
+    {% endif %}
+
+    {% if experiences or editable %}
+    <section class="cv-section" id="doswiadczenie">
+        <h2 class="cv-h2">{{ labels.experience }}{% if total_experience %} <span class="cv-h2-meta">{{ total_experience }}</span>{% endif %}
+            {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="experience"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+        </h2>
+        <div class="cv-list" data-sortable="experience">
+            {% for e in experiences %}
+                <div class="cv-item" data-id="{{ e.pk }}">
+                    {% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='experience' obj=e %}{% endif %}
+                    <div class="cv-item-head">
+                        <div><strong>{{ e.job_title }}</strong> <span class="cv-sep">—</span> {{ e.company }}</div>
+                        <div class="cv-item-meta">{{ e.period_text }}{% if e.duration_text %} · {{ e.duration_text }}{% endif %}{% if e.location %} · {{ e.location }}{% endif %}</div>
+                    </div>
+                    {% cv_blocks e.blocks %}
+                </div>
+            {% empty %}{% if editable %}<p class="cv-empty">Brak stanowisk. Kliknij „Dodaj”.</p>{% endif %}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if projects or editable %}
+    <section class="cv-section" id="projekty">
+        <h2 class="cv-h2">{{ labels.projects }}
+            {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="project"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+        </h2>
+        <div class="cv-list" data-sortable="project">
+            {% for p in projects %}
+                <div class="cv-item cv-project" data-id="{{ p.pk }}">
+                    {% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='project' obj=p %}{% endif %}
+                    {% if p.image %}<img src="{{ p.image.url }}" alt="" class="cv-project-img" loading="lazy">{% endif %}
+                    <div>
+                        <div class="cv-item-head">
+                            <div><strong>{{ p.title }}</strong>{% if p.safe_url %} <a href="{{ p.safe_url }}" target="_blank" rel="noopener noreferrer" class="cv-link"><i class="bi bi-box-arrow-up-right"></i></a>{% endif %}</div>
+                            {% if p.role %}<div class="cv-item-meta">{{ p.role }}</div>{% endif %}
+                        </div>
+                        {% cv_blocks p.blocks %}
+                        {% if p.tech_list %}<div class="cv-tags">{% for t in p.tech_list %}<span>{{ t }}</span>{% endfor %}</div>{% endif %}
+                    </div>
+                </div>
+            {% empty %}{% if editable %}<p class="cv-empty">Brak projektów.</p>{% endif %}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if educations or editable %}
+    <section class="cv-section" id="edukacja">
+        <h2 class="cv-h2">{{ labels.education }}
+            {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="education"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+        </h2>
+        <div class="cv-list" data-sortable="education">
+            {% for ed in educations %}
+                <div class="cv-item" data-id="{{ ed.pk }}">
+                    {% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='education' obj=ed %}{% endif %}
+                    <div class="cv-item-head">
+                        <div><strong>{{ ed.degree }}</strong>{% if ed.field_of_study %}, {{ ed.field_of_study }}{% endif %}</div>
+                        <div class="cv-item-meta">{{ ed.school }}{% if ed.years %} · {{ ed.years }}{% endif %}</div>
+                    </div>
+                    {% cv_blocks ed.blocks %}
+                </div>
+            {% empty %}{% if editable %}<p class="cv-empty">Brak wpisów.</p>{% endif %}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="cv-grid">
+        {% if skills or editable %}
+        <section class="cv-section" id="umiejetnosci">
+            <h2 class="cv-h2">{{ labels.skills }}
+                {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="skill"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+            </h2>
+            {% for cat, items in skills_by_category.items %}
+                <div class="cv-skill-cat">{{ cat }}</div>
+                <div class="cv-chips" data-sortable="skill">
+                    {% for s in items %}
+                        <span class="cv-chip" data-id="{{ s.pk }}">{{ s.name }}{% if show_skill_levels %} <span class="cv-level" aria-label="poziom {{ s.level }} z 5">{% for i in "12345" %}<i class="{% if forloop.counter <= s.level %}on{% endif %}"></i>{% endfor %}</span>{% endif %}{% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='skill' obj=s compact=True %}{% endif %}</span>
+                    {% endfor %}
+                </div>
+            {% empty %}{% if editable %}<p class="cv-empty">Brak umiejętności.</p>{% endif %}{% endfor %}
+        </section>
+        {% endif %}
+
+        <div>
+            {% if languages or editable %}
+            <section class="cv-section" id="jezyki">
+                <h2 class="cv-h2">{{ labels.languages }}
+                    {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="language"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+                </h2>
+                <div class="cv-chips" data-sortable="language">
+                    {% for l in languages %}
+                        <span class="cv-chip" data-id="{{ l.pk }}">{{ l.name }} <span class="cv-chip-meta">{{ l.level_display }}</span>{% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='language' obj=l compact=True %}{% endif %}</span>
+                    {% empty %}{% if editable %}<p class="cv-empty">Brak języków.</p>{% endif %}{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            {% if hobbies or editable %}
+            <section class="cv-section" id="zainteresowania">
+                <h2 class="cv-h2">{{ labels.hobbies }}
+                    {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="hobby"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+                </h2>
+                <div class="cv-chips" data-sortable="hobby">
+                    {% for h in hobbies %}
+                        <span class="cv-chip" data-id="{{ h.pk }}">{{ h.name }}{% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='hobby' obj=h compact=True %}{% endif %}</span>
+                    {% empty %}{% if editable %}<p class="cv-empty">Brak zainteresowań.</p>{% endif %}{% endfor %}
+                </div>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if certificates or editable %}
+    <section class="cv-section" id="certyfikaty">
+        <h2 class="cv-h2">{{ labels.certificates }}
+            {% if editable %}<button type="button" class="cv-add-btn" data-cv-new="certificate"><i class="bi bi-plus-lg"></i> Dodaj</button>{% endif %}
+        </h2>
+        <div class="cv-list" data-sortable="certificate">
+            {% for c in certificates %}
+                <div class="cv-item cv-item-compact" data-id="{{ c.pk }}">
+                    {% if editable %}{% include 'portfolio/partials/cv_item_tools.html' with kind='certificate' obj=c %}{% endif %}
+                    <strong>{{ c.title }}</strong>
+                    <span class="cv-item-meta">{% if c.issuer %}— {{ c.issuer }}{% endif %}{% if c.year %}, {{ c.year }}{% endif %}{% if c.credential_id %} · {{ labels.credential }} {{ c.credential_id }}{% endif %}</span>
+                    {% if c.safe_url %}<a href="{{ c.safe_url }}" target="_blank" rel="noopener noreferrer" class="cv-link">{{ labels.verify }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+                </div>
+            {% empty %}{% if editable %}<p class="cv-empty">Brak certyfikatów.</p>{% endif %}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if rodo %}
+        <footer class="cv-rodo">{{ rodo }}</footer>
+    {% endif %}
+</article>

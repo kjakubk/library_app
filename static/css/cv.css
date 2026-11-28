@@ -1,0 +1,79 @@
+/* ===================== CV — dokument (edytor, publiczny podgląd, druk) ===================== */
+.cv-paper { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: clamp(1.25rem, 4vw, 3rem); max-width: 920px; }
+.cv-doc { color: var(--ink); font-size: .95rem; line-height: 1.55; }
+.cv-head { position: relative; display: flex; gap: 1.5rem; align-items: flex-start; justify-content: space-between; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); }
+.cv-name { font-size: clamp(1.8rem, 4vw, 2.5rem); margin: 0; line-height: 1.05; font-variation-settings: "SOFT" 40, "WONK" 0, "opsz" 96; }
+.cv-title { font-size: 1.05rem; color: var(--brand); font-weight: 550; margin-top: .3rem; }
+.cv-contact { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin-top: .75rem; font-size: .85rem; color: var(--ink-muted); }
+.cv-contact a, .cv-contact span { color: var(--ink-2); text-decoration: none; display: inline-flex; align-items: center; gap: .35rem; }
+.cv-contact a:hover { color: var(--brand); }
+.cv-contact .bi { color: var(--ink-muted); }
+.cv-photo { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 3px solid var(--surface-2); }
+.cv-section { margin-top: 1.5rem; }
+.cv-h2 { display: flex; align-items: center; gap: .6rem; font-family: var(--font-body); font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); margin: 0 0 .6rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+.cv-h2-meta { color: var(--ink-muted); font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.cv-item { position: relative; padding: .55rem .6rem .55rem 0; margin: 0 -.6rem; padding-left: .6rem; border-radius: var(--r-md); }
+.cv-item + .cv-item { margin-top: .25rem; }
+.cv-item-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; }
+.cv-item-head strong { font-weight: 650; }
+.cv-sep { color: var(--ink-muted); }
+.cv-item-meta { color: var(--ink-muted); font-size: .84rem; }
+.cv-item p { margin: .3rem 0 0; }
+.cv-item ul, .cv-section > ul { margin: .35rem 0 0; padding-left: 1.15rem; }
+.cv-item li { margin: .12rem 0; }
+.cv-item-compact { display: flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: baseline; }
+.cv-link { font-size: .82rem; color: var(--brand); text-decoration: none; }
+.cv-project { display: grid; grid-template-columns: auto 1fr; gap: .9rem; }
+.cv-project-img { width: 96px; height: 64px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.cv-project:not(:has(.cv-project-img)) { grid-template-columns: 1fr; }
+.cv-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+.cv-tags span { font-size: .74rem; padding: .1rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.cv-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 2rem; }
+@media (max-width: 767.98px) { .cv-grid { grid-template-columns: 1fr; } .cv-head { flex-direction: column-reverse; } }
+.cv-skill-cat { font-size: .78rem; font-weight: 650; color: var(--ink-2); margin: .5rem 0 .3rem; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cv-chip { position: relative; display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; padding: .22rem .65rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.cv-chip-meta { color: var(--ink-muted); font-size: .78rem; }
+.cv-level { display: inline-flex; gap: 2px; }
+.cv-level i { width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
+.cv-level i.on { background: var(--brand); }
+.cv-rodo { margin-top: 2rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .72rem; line-height: 1.45; color: var(--ink-muted); }
+.cv-empty { color: var(--ink-muted); font-size: .85rem; font-style: italic; margin: .2rem 0; }
+
+/* Narzędzia edycji (tylko w edytorze) */
+.cv-edit-btn, .cv-add-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: var(--r-md); font-size: .74rem; font-weight: 600; padding: .15rem .55rem; letter-spacing: 0; text-transform: none; }
+.cv-add-btn { margin-left: auto; }
+.cv-edit-btn { position: absolute; top: 0; right: 0; }
+.cv-head:has(.cv-edit-btn) .cv-photo { margin-right: 2.6rem; }
+.cv-add-btn:hover, .cv-edit-btn:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.cv-tools { position: absolute; top: .35rem; right: .35rem; display: inline-flex; gap: .2rem; opacity: 0; transition: opacity .15s; background: var(--surface); border-radius: var(--r-md); }
+.cv-item:hover, .cv-item:focus-within { background: var(--surface-2); }
+.cv-item:hover .cv-tools, .cv-item:focus-within .cv-tools, .cv-chip:hover .cv-tools, .cv-chip:focus-within .cv-tools { opacity: 1; }
+.cv-tools-compact { position: static; opacity: .35; background: transparent; margin-left: .1rem; }
+.cv-tool, .cv-handle { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); width: 26px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center; font-size: .78rem; padding: 0; }
+.cv-tools-compact .cv-tool { width: 18px; height: 18px; border: 0; background: transparent; font-size: .68rem; }
+.cv-handle { cursor: grab; }
+.cv-tool:hover { background: var(--surface-3); color: var(--ink); }
+.cv-tool-danger:hover { color: var(--bad); }
+@media (hover: none) { .cv-tools { opacity: 1; position: static; float: right; } .cv-tools-compact { opacity: .7; } }
+.sortable-ghost { opacity: .4; }
+
+.cv-version { display: flex; gap: 1rem; padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); }
+.cv-version:last-child { border-bottom: 0; }
+
+/* Publiczny podgląd */
+.cv-public { background: var(--paper); padding: 1rem; }
+.cv-public-bar { max-width: 920px; margin: 0 auto .75rem; display: flex; justify-content: flex-end; gap: .5rem; }
+.cv-paper-public { margin: 0 auto 3rem; }
+
+/* Druk */
+@media print {
+    @page { size: A4; margin: 14mm; }
+    body, .cv-public { background: #fff !important; padding: 0 !important; }
+    .sidebar, .top-navbar, .mobile-bottom-nav, .fab, .coll-header, .cv-public-bar, #wersje, .cv-tools, .cv-add-btn, .cv-edit-btn, .alert, .page-main > .cv-page > p { display: none !important; }
+    .main-content { margin: 0 !important; }
+    .page-main { padding: 0 !important; }
+    .cv-paper { border: 0 !important; box-shadow: none !important; padding: 0 !important; max-width: none; }
+    .cv-item { break-inside: avoid; }
+    a { color: inherit !important; }
+}

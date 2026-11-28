@@ -229,7 +229,7 @@ class Experience(models.Model):
     class Meta:
         verbose_name = "Doświadczenie zawodowe"
         verbose_name_plural = "Doświadczenia zawodowe"
-        ordering = ['-is_current', '-start_date', '-id']
+        ordering = ['order', '-is_current', '-start_date', '-id']
 
     def __str__(self):
         return f"{self.job_title} w {self.company}"
@@ -246,6 +246,16 @@ class CVProfile(models.Model):
     github = models.CharField(max_length=200, blank=True, default="", verbose_name="GitHub URL")
     website = models.CharField(max_length=200, blank=True, default="", verbose_name="Strona WWW")
     avatar = models.ImageField(upload_to='portfolio/avatars/', blank=True, null=True, verbose_name="Zdjęcie profilowe")
+    rodo_clause = models.TextField(
+        blank=True,
+        default=(
+            "Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji "
+            "procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 "
+            "z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych "
+            "osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO)."
+        ),
+        verbose_name="Klauzula RODO",
+    )
 
     class Meta:
         verbose_name = "Profil CV"
@@ -305,6 +315,8 @@ class Certificate(models.Model):
     title = models.CharField(max_length=200, verbose_name="Nazwa certyfikatu / Kursu")
     issuer = models.CharField(max_length=150, verbose_name="Wydawca / Organizacja")
     year = models.CharField(max_length=50, verbose_name="Data / Rok")
+    url = models.CharField(max_length=255, blank=True, default="", verbose_name="Link do weryfikacji")
+    credential_id = models.CharField(max_length=120, blank=True, default="", verbose_name="Numer certyfikatu")
     order = models.IntegerField(default=0, verbose_name="Kolejność")
 
     class Meta:
@@ -322,6 +334,7 @@ class Project(models.Model):
     technologies = models.CharField(max_length=255, blank=True, default="", verbose_name="Technologie (po przecinku)")
     url = models.CharField(max_length=255, blank=True, default="", verbose_name="Link do projektu / GitHub")
     description = models.TextField(blank=True, default="", verbose_name="Opis projektu i osiągniętych rezultatów")
+    image = models.ImageField(upload_to='portfolio/projects/', blank=True, null=True, verbose_name="Zrzut ekranu / miniatura")
     order = models.IntegerField(default=0, verbose_name="Kolejność")
 
     class Meta:
@@ -345,3 +358,52 @@ class Hobby(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def _new_cv_token():
+    import secrets
+    return secrets.token_urlsafe(18)
+
+
+class CVVersion(models.Model):
+    """
+    Wersja CV (np. polska, angielska, „pod konkretną ofertę”).
+    Może mieć publiczny link (tajny klucz w adresie) i wybrane pozycje z poszczególnych sekcji.
+    """
+    LANG_CHOICES = [('pl', 'Polski'), ('en', 'Angielski')]
+
+    name = models.CharField(max_length=120, verbose_name="Nazwa wersji (tylko dla Ciebie)")
+    language = models.CharField(max_length=2, choices=LANG_CHOICES, default='pl', verbose_name="Język nagłówków")
+    title_override = models.CharField(max_length=150, blank=True, default='', verbose_name="Tytuł zawodowy w tej wersji")
+    summary_override = models.TextField(blank=True, default='', verbose_name="Podsumowanie w tej wersji")
+    rodo_override = models.TextField(blank=True, default='', verbose_name="Klauzula RODO w tej wersji")
+    public_token = models.CharField(max_length=40, unique=True, default=_new_cv_token, editable=False)
+    is_public = models.BooleanField(default=False, verbose_name="Publiczny link aktywny")
+    show_photo = models.BooleanField(default=True, verbose_name="Pokaż zdjęcie")
+    show_contact = models.BooleanField(default=True, verbose_name="Pokaż e-mail i telefon")
+    show_skill_levels = models.BooleanField(default=False, verbose_name="Pokaż poziomy umiejętności")
+    show_rodo = models.BooleanField(default=True, verbose_name="Dołącz klauzulę RODO")
+    select_items = models.BooleanField(default=False, verbose_name="Tylko wybrane pozycje")
+
+    experiences = models.ManyToManyField('Experience', blank=True, related_name='cv_versions')
+    educations = models.ManyToManyField('Education', blank=True, related_name='cv_versions')
+    skills = models.ManyToManyField('Skill', blank=True, related_name='cv_versions')
+    languages = models.ManyToManyField('Language', blank=True, related_name='cv_versions')
+    certificates = models.ManyToManyField('Certificate', blank=True, related_name='cv_versions')
+    projects = models.ManyToManyField('Project', blank=True, related_name='cv_versions')
+    hobbies = models.ManyToManyField('Hobby', blank=True, related_name='cv_versions')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Wersja CV"
+        verbose_name_plural = "Wersje CV"
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+    def regenerate_token(self):
+        self.public_token = _new_cv_token()
+
