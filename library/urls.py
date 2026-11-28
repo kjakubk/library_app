@@ -1,6 +1,6 @@
 from django.urls import path
 from . import views
-from .views_search import global_search
+from .views_search import global_search, book_isbn_diagnostics
 
 urlpatterns = [
     # ==========================================
@@ -42,6 +42,7 @@ urlpatterns = [
     path('ksiazki/', views.book_list, name='book_list'),
     path('ksiazki/dodaj/', views.book_create, name='book_create'),
     path('ksiazki/import/', views.book_import_csv, name='book_import_csv'),
+    path('ksiazki/diagnostyka-isbn/', book_isbn_diagnostics, name='book_isbn_diagnostics'),
     path('ksiazki/napraw-okladki/', views.fix_missing_covers, name='fix_missing_covers'),
     path('ksiazki/napraw-wszystkie-okladki/', views.fix_all_covers, name='fix_all_covers'),
     path('ksiazki/masowa-akcja/', views.book_bulk_update, name='book_bulk_update'),

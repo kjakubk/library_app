@@ -1,0 +1,55 @@
+{% extends 'library/base.html' %}
+{% block title %}Diagnostyka ISBN{% endblock %}
+{% block content %}
+<div class="coll-header">
+    <div>
+        <div class="eyebrow" style="color:var(--c-book)"><i class="bi bi-book me-1"></i>Książki</div>
+        <h1 class="coll-title">Diagnostyka ISBN</h1>
+    </div>
+</div>
+<form class="d-flex gap-2 mb-4" method="get" style="max-width:520px">
+    <input name="isbn" class="form-control" value="{{ isbn }}" placeholder="np. 9788328169739" autofocus>
+    <button class="btn btn-primary text-nowrap"><i class="bi bi-search me-1"></i>Sprawdź</button>
+</form>
+
+{% if report %}
+    <div class="small text-muted mb-3">ISBN-13: <span class="font-monospace">{{ report.isbn13 }}</span> · warianty: <span class="font-monospace">{{ report.variants|join:", " }}</span></div>
+
+    <div class="panel mb-4">
+        <div class="panel-head"><h2 class="panel-title">Źródła danych</h2></div>
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead><tr><th>Źródło</th><th>Wynik</th><th class="text-end">Czas</th><th>Znalezione pola</th></tr></thead>
+                <tbody>
+                {% for s in report.sources %}
+                    <tr>
+                        <td class="fw-semibold">{{ s.name }}</td>
+                        <td>{% if s.ok %}<span class="dot dot-ok"></span>znaleziono{% else %}<span class="dot dot-bad"></span>{{ s.error }}{% endif %}</td>
+                        <td class="text-end">{{ s.seconds }} s</td>
+                        <td class="small">{% for k, v in s.fields.items %}<div><span class="text-muted">{{ k }}:</span> {{ v|truncatechars:90 }}</div>{% empty %}—{% endfor %}
+                            {% if s.covers %}<div class="text-muted">okładki: {{ s.covers|length }}</div>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head"><h2 class="panel-title">Kandydaci na okładkę</h2></div>
+        {% for c in report.covers %}
+            <div class="d-flex gap-3 align-items-center p-3 border-bottom">
+                {% if c.ok %}<img src="{{ c.url }}" alt="" style="width:56px;height:84px;object-fit:cover" class="rounded border">{% else %}<span class="d-inline-grid border rounded text-muted" style="width:56px;height:84px;place-items:center"><i class="bi bi-image"></i></span>{% endif %}
+                <div class="overflow-hidden">
+                    <div class="fw-semibold">{{ c.source }} {% if c.ok %}<span class="badge bg-success bg-opacity-10 text-success">przyjęta {{ c.size }}</span>{% else %}<span class="badge bg-danger bg-opacity-10 text-danger">odrzucona</span>{% endif %}</div>
+                    <div class="small text-muted">{{ c.reason }}</div>
+                    <div class="small font-monospace text-truncate"><a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.url }}</a></div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="p-3 text-muted">Żadne źródło nie podało adresu okładki dla tego numeru.</div>
+        {% endfor %}
+    </div>
+    <p class="small text-muted mt-3">Gdy żadna baza nie ma okładki, najpewniej zrobić zdjęcie okładki telefonem w formularzu książki.</p>
+{% endif %}
+{% endblock %}

@@ -390,11 +390,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 const coverMsg = data.cover_url
                     ? ((data.cover_candidates || []).length > 1 ? `Znaleziono ${data.cover_candidates.length} okładki do wyboru.` : 'Znaleziono okładkę.')
                     : 'Okładki nie ma w bazach — możesz zrobić zdjęcie okładki telefonem.';
-                setStatus('success', `<i class="bi bi-check-circle-fill text-success fs-5"></i><div class="small">Pobrano dane książki. ${coverMsg}</div>`);
+                const diag = data.cover_url ? '' : ` <a href="{% url 'book_isbn_diagnostics' %}?isbn=${encodeURIComponent(isbn)}" target="_blank">Sprawdź, co zwróciły bazy →</a>`;
+                setStatus('success', `<i class="bi bi-check-circle-fill text-success fs-5"></i><div class="small">Pobrano dane książki. ${coverMsg}${diag}</div>`);
                 setTimeout(() => apiStatusBanner && apiStatusBanner.classList.add('d-none'), 6000);
             })
             .catch(() => {
-                setStatus('warning', '<i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i><div class="small">Nie znaleziono tej książki w bazach. Sprawdź numer ISBN albo uzupełnij dane ręcznie i zrób zdjęcie okładki.</div>');
+                setStatus('warning', `<i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i><div class="small">Nie znaleziono tej książki w bazach. Sprawdź numer ISBN albo uzupełnij dane ręcznie i zrób zdjęcie okładki. <a href="{% url 'book_isbn_diagnostics' %}?isbn=${encodeURIComponent(isbn)}" target="_blank">Szczegóły odpowiedzi baz →</a></div>`);
             })
             .finally(() => { fetchBtn.innerHTML = originalText; fetchBtn.disabled = false; });
     }
