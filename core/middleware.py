@@ -19,6 +19,7 @@ class RequireLoginMiddleware:
                 '/admin/',
                 '/static/',
                 '/media/',
+                '/cv/p/',   # publiczne wersje CV (tajny klucz w adresie; nieaktywne wersje zwracają 404)
             ]
             
             try:

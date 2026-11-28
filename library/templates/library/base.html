@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/budzet/' in request.path %}budget-mode acc-budget{% elif '/galeria/' in request.path %}acc-gallery{% endif %}">
+<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/budzet/' in request.path %}budget-mode acc-budget{% elif '/galeria/' in request.path or '/cv/' in request.path %}acc-gallery{% endif %}">
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 

@@ -1,0 +1,5 @@
+<span class="cv-tools{% if compact %} cv-tools-compact{% endif %}">
+    {% if not compact %}<span class="cv-handle" title="Przeciągnij, aby zmienić kolejność"><i class="bi bi-grip-vertical"></i></span>{% endif %}
+    <button type="button" class="cv-tool" data-cv-edit="{{ kind }}" data-cv-id="{{ obj.pk }}" data-cv-json="{{ obj.edit_json }}" title="Edytuj"><i class="bi bi-pencil"></i></button>
+    <form method="POST" action="{% url 'cv_item_delete' kind obj.pk %}" class="d-inline" onsubmit="return confirm('Usunąć tę pozycję z CV?');">{% csrf_token %}<button type="submit" class="cv-tool cv-tool-danger" title="Usuń"><i class="bi bi-x-lg"></i></button></form>
+</span>

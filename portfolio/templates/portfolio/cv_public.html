@@ -1,0 +1,23 @@
+{% load static %}<!DOCTYPE html>
+<html lang="{{ lang }}" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ profile.full_name }}{% if title %} — {{ title }}{% endif %}</title>
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/cv.css' %}">
+</head>
+<body class="cv-public">
+    <div class="cv-public-bar">
+        <a href="{% url 'cv_public_pdf' public_token %}?download=1" class="btn btn-primary btn-sm"><i class="bi bi-download me-1"></i>{% if lang == 'en' %}Download PDF{% else %}Pobierz PDF{% endif %}</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>{% if lang == 'en' %}Print{% else %}Drukuj{% endif %}</button>
+    </div>
+    <main class="cv-paper cv-paper-public">
+        {% include 'portfolio/partials/cv_body.html' %}
+    </main>
+</body>
+</html>

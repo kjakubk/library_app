@@ -1,944 +1,346 @@
 {% extends 'library/base.html' %}
 {% load static %}
-
-{% block title %}Moje CV - Curriculum Vitae{% endblock %}
+{% block title %}Moje CV{% endblock %}
 
 {% block content %}
-<style>
-    /* Stylizacja dokumentu CV */
-    .cv-paper {
-        background: var(--bs-body-bg);
-        border-radius: 20px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
-        border: 1px solid var(--bs-border-color);
-        overflow: hidden;
-    }
-    
-    .timeline-item {
-        position: relative;
-        padding-left: 28px;
-        padding-bottom: 24px;
-    }
-    .timeline-item:last-child {
-        padding-bottom: 0;
-    }
-    .timeline-item::before {
-        content: "";
-        position: absolute;
-        left: 6px;
-        top: 6px;
-        bottom: 0;
-        width: 2px;
-        background-color: var(--bs-border-color);
-    }
-    .timeline-item:last-child::before {
-        display: none;
-    }
-    .timeline-dot {
-        position: absolute;
-        left: 0;
-        top: 4px;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background-color: var(--bs-primary);
-        border: 3px solid var(--bs-body-bg);
-        box-shadow: 0 0 0 2px var(--bs-primary);
-    }
+<link rel="stylesheet" href="{% static 'css/cv.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/cropperjs/cropper.min.css' %}">
 
-    .cv-sidebar {
-        background-color: var(--bs-tertiary-bg);
-        border-right: 1px solid var(--bs-border-color);
-        min-height: 100%;
-        display: flex;
-        flex-direction: column;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-    }
-    @media (max-width: 991px) {
-        .cv-sidebar {
-            border-right: none;
-            border-bottom: 1px solid var(--bs-border-color);
-            min-height: auto;
-        }
-    }
-
-    .skill-badge {
-        white-space: normal !important;
-        word-break: break-word !important;
-        overflow-wrap: anywhere !important;
-        max-width: 100%;
-        text-align: left;
-        line-height: 1.35;
-        transition: all 0.2s ease;
-    }
-    .skill-badge:hover {
-        transform: translateY(-2px);
-    }
-
-    /* Reguły do drukowania / eksportu PDF */
-    @media print {
-        body {
-            background: #ffffff !important;
-            color: #000000 !important;
-        }
-        .sidebar, .top-navbar, .mobile-bottom-nav, .cv-action-toolbar, .no-print, .btn, .dropdown {
-            display: none !important;
-        }
-        .main-content {
-            margin-left: 0 !important;
-            padding: 0 !important;
-        }
-        .cv-paper {
-            box-shadow: none !important;
-            border: none !important;
-            border-radius: 0 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        .cv-sidebar {
-            background-color: #f8f9fa !important;
-            border-right: 1px solid #dee2e6 !important;
-        }
-        .container-fluid {
-            padding: 0 !important;
-            margin: 0 !important;
-            max-width: 100% !important;
-        }
-    }
-</style>
-
-<div class="container-fluid px-2 px-md-4 py-3 py-md-4 mb-5" style="max-width: 1200px;">
-
-    <!-- PASEK AKCJI (GÓRA) -->
-    <div class="cv-action-toolbar d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center bg-body px-4 py-3 rounded-4 shadow-sm border mb-4 gap-3">
-        <div class="d-flex align-items-center gap-2">
-            <span class="fs-4"><i class="bi bi-file-earmark" aria-hidden="true"></i></span>
-            <div>
-                <h5 class="mb-0 fw-bold text-body">Curriculum Vitae</h5>
-                <span class="small text-muted">Twoja cyfrowa wizytówka z edycją na żywo</span>
-            </div>
+<div class="cv-page">
+    <div class="coll-header">
+        <div>
+            <div class="eyebrow" style="color:var(--c-gallery)"><i class="bi bi-person-vcard me-1"></i>Portfolio</div>
+            <h1 class="coll-title">Moje CV</h1>
         </div>
-
-        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
-            <!-- Przycisk edycji profilu -->
-            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3.5 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#editProfileModal">
-                <i class="bi bi-pencil-square"></i> Edytuj Profil & Bio
-            </button>
-
-            <!-- Dropdown dodawania pozycji -->
-            <div class="dropdown">
-                <button class="btn btn-outline-secondary btn-sm rounded-pill px-3.5 py-2 fw-semibold dropdown-toggle shadow-sm d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi bi-plus-lg"></i> Dodaj sekcję
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end rounded-3 shadow border">
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addExperienceModal"><i class="bi bi-briefcase" aria-hidden="true"></i> Doświadczenie zawodowe</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addProjectModal"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Projekt / Realizacja</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addEducationModal"><i class="bi bi-mortarboard" aria-hidden="true"></i> Edukacja</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addSkillModal"><i class="bi bi-lightning" aria-hidden="true"></i> Umiejętność</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addLanguageModal"><i class="bi bi-globe" aria-hidden="true"></i> Język obcy</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addCertificateModal"><i class="bi bi-trophy" aria-hidden="true"></i> Certyfikat / Kurs</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addHobbyModal"><i class="bi bi-bullseye" aria-hidden="true"></i> Hobby / Zainteresowania</a></li>
-                </ul>
-            </div>
-
-            <!-- Drukuj / PDF -->
-            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3.5 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" onclick="window.print()">
-                <i class="bi bi-printer"></i> Drukuj / PDF
-            </button>
+        {% if profile %}
+        <div class="d-flex flex-wrap gap-2">
+            <a href="#wersje" class="btn btn-outline-secondary"><i class="bi bi-share me-1"></i>Wersje i linki</a>
+            <a href="{% url 'cv_pdf' %}" target="_blank" class="btn btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
         </div>
+        {% endif %}
     </div>
 
-    <!-- GŁÓWNA KARTA CV -->
-    <div class="cv-paper">
-        <div class="row g-0">
-            
-            <!-- LEWA KOLUMNA (SIDEBAR): DANE OSOBOWE, SKILLSE, JĘZYKI, HOBBY -->
-            <div class="col-lg-4 cv-sidebar p-4 p-md-4.5">
-                
-                <!-- Awatar / Zdjęcie profilowe -->
-                <div class="text-center mb-4">
-                    <div class="position-relative d-inline-block">
-                        {% if profile.avatar %}
-                            <img src="{{ profile.avatar.url }}" alt="{{ profile.full_name }}" class="rounded-circle shadow border border-3 border-body object-fit-cover" style="width: 140px; height: 140px;">
+    {% if not profile %}
+        <div class="empty-state acc-gallery">
+            <i class="bi bi-person-vcard"></i>
+            <h5>Zacznij od swoich danych</h5>
+            <p class="mb-3">Imię, tytuł zawodowy i kilka zdań o sobie — resztę dodasz sekcja po sekcji.</p>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#profileModal"><i class="bi bi-pencil me-1"></i>Uzupełnij profil</button>
+        </div>
+    {% else %}
+        <p class="small text-muted mb-3"><i class="bi bi-info-circle me-1"></i>Najedź na pozycję, aby ją edytować. Kolejność zmienisz, przeciągając za <i class="bi bi-grip-vertical"></i>. W opisach linie zaczynające się od „-” stają się punktami.</p>
+        <div class="cv-paper">
+            {% include 'portfolio/partials/cv_body.html' %}
+        </div>
+
+        <!-- ================= WERSJE CV ================= -->
+        <section class="panel mt-4" id="wersje">
+            <div class="panel-head">
+                <div>
+                    <h2 class="panel-title">Wersje CV i publiczne linki</h2>
+                    <div class="small text-muted">Np. polska, angielska, „pod ofertę”. Każda wersja może mieć własny link do wysłania rekruterowi i własny PDF.</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-cv-new="version"><i class="bi bi-plus-lg me-1"></i>Nowa wersja</button>
+            </div>
+            {% for v in versions %}
+                <div class="cv-version">
+                    <div class="flex-grow-1 overflow-hidden">
+                        <div class="fw-semibold">{{ v.name }} <span class="badge bg-body-secondary text-body border ms-1">{{ v.get_language_display }}</span>
+                            {% if v.select_items %}<span class="badge bg-body-secondary text-body border">wybrane pozycje</span>{% endif %}</div>
+                        {% if v.is_public %}
+                            <div class="input-group input-group-sm mt-2" style="max-width: 560px;">
+                                <input type="text" class="form-control font-monospace" value="{{ v.public_url }}" readonly id="vlink{{ v.pk }}">
+                                <button class="btn btn-outline-secondary" type="button" data-copy="#vlink{{ v.pk }}"><i class="bi bi-copy me-1"></i>Kopiuj</button>
+                                <a class="btn btn-outline-secondary" href="{{ v.public_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i></a>
+                            </div>
                         {% else %}
-                            <div class="rounded-circle shadow border border-3 border-body bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width: 140px; height: 140px;">
-                                <i class="bi bi-person-fill" style="font-size: 4rem;"></i>
-                            </div>
+                            <div class="small text-muted mt-1"><i class="bi bi-lock me-1"></i>Link publiczny wyłączony</div>
                         {% endif %}
                     </div>
-
-                    <h3 class="fw-bold text-body mt-3 mb-1 fs-4">{{ profile.full_name }}</h3>
-                    <p class="text-primary fw-medium small mb-0">{{ profile.title }}</p>
-                </div>
-
-                <hr class="border-secondary border-opacity-25 my-4">
-
-                <!-- DANE KONTAKTOWE -->
-                <div class="mb-4">
-                    <h6 class="text-uppercase fw-bold small text-muted mb-3" style="letter-spacing: 1px;">Kontakt</h6>
-                    <ul class="list-unstyled small mb-0 d-flex flex-column gap-2 text-body">
-                        {% if profile.location %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-geo-alt text-primary fs-6"></i>
-                                <span>{{ profile.location }}</span>
-                            </li>
+                    <div class="d-flex flex-wrap gap-1 align-items-start">
+                        <a href="{% url 'cv_version_pdf' v.pk %}" target="_blank" class="btn btn-sm btn-outline-secondary" title="PDF tej wersji"><i class="bi bi-file-earmark-pdf"></i></a>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-cv-edit="version" data-cv-id="{{ v.pk }}" data-cv-json="{{ v.edit_json }}" title="Edytuj"><i class="bi bi-pencil"></i></button>
+                        {% if v.is_public %}
+                        <form method="POST" action="{% url 'cv_version_new_link' v.pk %}" onsubmit="return confirm('Wygenerować nowy link? Stary przestanie działać.');">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" title="Nowy link (unieważnia stary)"><i class="bi bi-arrow-repeat"></i></button></form>
                         {% endif %}
-                        {% if profile.email %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-envelope text-primary fs-6"></i>
-                                <a href="mailto:{{ profile.email }}" class="text-body text-decoration-none text-truncate">{{ profile.email }}</a>
-                            </li>
-                        {% endif %}
-                        {% if profile.phone %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-telephone text-primary fs-6"></i>
-                                <a href="tel:{{ profile.phone }}" class="text-body text-decoration-none">{{ profile.phone }}</a>
-                            </li>
-                        {% endif %}
-                        {% if profile.linkedin %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-linkedin text-primary fs-6"></i>
-                                <a href="{{ profile.linkedin }}" target="_blank" class="text-body text-decoration-none text-truncate">LinkedIn</a>
-                            </li>
-                        {% endif %}
-                        {% if profile.github %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-github text-primary fs-6"></i>
-                                <a href="{{ profile.github }}" target="_blank" class="text-body text-decoration-none text-truncate">GitHub</a>
-                            </li>
-                        {% endif %}
-                        {% if profile.website %}
-                            <li class="d-flex align-items-center gap-2">
-                                <i class="bi bi-globe text-primary fs-6"></i>
-                                <a href="{{ profile.website }}" target="_blank" class="text-body text-decoration-none text-truncate">{{ profile.website }}</a>
-                            </li>
-                        {% endif %}
-                    </ul>
-                </div>
-
-                <hr class="border-secondary border-opacity-25 my-4">
-
-                <!-- UMIEJĘTNOŚCI (SKILLS) -->
-                <div class="mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="text-uppercase fw-bold small text-muted mb-0" style="letter-spacing: 1px;">Umiejętności</h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 no-print" style="width: 22px; height: 22px; line-height: 1;" data-bs-toggle="modal" data-bs-target="#addSkillModal" title="Dodaj umiejętność">+</button>
-                    </div>
-
-                    {% for category, cat_skills in skills_by_category.items %}
-                        <div class="mb-3">
-                            <div class="text-muted small fw-semibold mb-1.5" style="font-size: 0.76rem;">{{ category }}</div>
-                            <div class="d-flex flex-wrap gap-1.5">
-                                {% for s in cat_skills %}
-                                    <span class="badge bg-body text-body border shadow-sm px-2.5 py-1.5 rounded-pill small fw-normal d-inline-flex align-items-center gap-1 skill-badge">
-                                        {{ s.name }}
-                                        <form method="POST" action="{% url 'cv_skill_delete' s.pk %}" class="d-inline no-print" onsubmit="return confirm('Usunąć umiejętność {{ s.name }}?')">
-                                            {% csrf_token %}
-                                            <button type="submit" class="border-0 bg-transparent p-0 text-muted hover-danger" style="line-height: 0.8; font-size: 0.75rem;" title="Usuń">✕</button>
-                                        </form>
-                                    </span>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    {% empty %}
-                        <p class="small text-muted mb-0">Brak dodanych umiejętności. Kliknij "+" aby dodać.</p>
-                    {% endfor %}
-                </div>
-
-                <hr class="border-secondary border-opacity-25 my-4">
-
-                <!-- JĘZYKI OBCE -->
-                <div class="mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="text-uppercase fw-bold small text-muted mb-0" style="letter-spacing: 1px;">Języki obce</h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 no-print" style="width: 22px; height: 22px; line-height: 1;" data-bs-toggle="modal" data-bs-target="#addLanguageModal" title="Dodaj język">+</button>
-                    </div>
-
-                    <div class="d-flex flex-column gap-2">
-                        {% for l in languages %}
-                            <div class="d-flex justify-content-between align-items-center small">
-                                <span class="fw-medium text-body">{{ l.name }}</span>
-                                <div class="d-flex align-items-center gap-1.5">
-                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-0.5 rounded-pill">{{ l.level }}</span>
-                                    <form method="POST" action="{% url 'cv_language_delete' l.pk %}" class="d-inline no-print" onsubmit="return confirm('Usunąć język {{ l.name }}?')">
-                                        {% csrf_token %}
-                                        <button type="submit" class="border-0 bg-transparent p-0 text-muted" title="Usuń">✕</button>
-                                    </form>
-                                </div>
-                            </div>
-                        {% empty %}
-                            <p class="small text-muted mb-0">Brak dodanych języków.</p>
-                        {% endfor %}
+                        <form method="POST" action="{% url 'cv_version_delete' v.pk %}" onsubmit="return confirm('Usunąć tę wersję CV?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" title="Usuń"><i class="bi bi-trash3"></i></button></form>
                     </div>
                 </div>
+            {% empty %}
+                <div class="p-3 small text-muted">Nie masz jeszcze wersji. Utwórz pierwszą, żeby dostać link do wysłania i PDF z wybranymi pozycjami.</div>
+            {% endfor %}
+        </section>
+    {% endif %}
+</div>
 
-                <hr class="border-secondary border-opacity-25 my-4">
-
-                <!-- CERTYFIKATY & KURSY -->
-                <div class="mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="text-uppercase fw-bold small text-muted mb-0" style="letter-spacing: 1px;">Certyfikaty</h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 no-print" style="width: 22px; height: 22px; line-height: 1;" data-bs-toggle="modal" data-bs-target="#addCertificateModal" title="Dodaj certyfikat">+</button>
-                    </div>
-
-                    <div class="d-flex flex-column gap-2.5">
-                        {% for c in certificates %}
-                            <div class="p-2 bg-body rounded-3 border shadow-sm position-relative">
-                                <div class="fw-bold text-body small">{{ c.title }}</div>
-                                <div class="text-muted small" style="font-size: 0.75rem;">{{ c.issuer }}{% if c.year %} • {{ c.year }}{% endif %}</div>
-                                <form method="POST" action="{% url 'cv_certificate_delete' c.pk %}" class="position-absolute top-0 end-0 m-1.5 no-print" onsubmit="return confirm('Usunąć certyfikat {{ c.title }}?')">
-                                    {% csrf_token %}
-                                    <button type="submit" class="border-0 bg-transparent p-0 text-muted" title="Usuń">✕</button>
-                                </form>
-                            </div>
-                        {% empty %}
-                            <p class="small text-muted mb-0">Brak dodanych certyfikatów.</p>
-                        {% endfor %}
+<!-- ================= MODAL: PROFIL ================= -->
+<div class="modal fade" id="profileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form class="modal-content" method="POST" action="{% url 'cv_profile_update' %}" enctype="multipart/form-data" id="profileForm">
+            {% csrf_token %}
+            <div class="modal-header"><h5 class="modal-title">Profil</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <img id="avatarPreview" src="{% if profile.avatar %}{{ profile.avatar.url }}{% endif %}" alt="" class="rounded-circle border {% if not profile.avatar %}d-none{% endif %}" style="width:72px;height:72px;object-fit:cover">
+                    <div>
+                        <label class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-camera me-1"></i>Zdjęcie<input type="file" accept="image/*" id="avatarPick" class="d-none"></label>
+                        {% if profile.avatar %}<label class="small ms-2"><input type="checkbox" name="remove_avatar" value="1" class="form-check-input me-1">usuń zdjęcie</label>{% endif %}
+                        <input type="file" name="avatar" id="avatarFile" class="d-none">
+                        <div class="small text-muted mt-1">Zdjęcie zostanie przycięte do kwadratu.</div>
                     </div>
                 </div>
-
-                <hr class="border-secondary border-opacity-25 my-4">
-
-                <!-- HOBBY & ZAINTERESOWANIA -->
-                <div>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="text-uppercase fw-bold small text-muted mb-0" style="letter-spacing: 1px;">Zainteresowania</h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 no-print" style="width: 22px; height: 22px; line-height: 1;" data-bs-toggle="modal" data-bs-target="#addHobbyModal" title="Dodaj hobby">+</button>
-                    </div>
-
-                    <div class="d-flex flex-wrap gap-1.5">
-                        {% for h in hobbies %}
-                            <span class="badge bg-body text-body border shadow-sm px-2.5 py-1.5 rounded-pill small fw-normal d-inline-flex align-items-center gap-1.5 skill-badge">
-                                <span>{{ h.icon }}</span> {{ h.name }}
-                                <form method="POST" action="{% url 'cv_hobby_delete' h.pk %}" class="d-inline no-print" onsubmit="return confirm('Usunąć hobby {{ h.name }}?')">
-                                    {% csrf_token %}
-                                    <button type="submit" class="border-0 bg-transparent p-0 text-muted hover-danger" style="line-height: 0.8; font-size: 0.75rem;" title="Usuń">✕</button>
-                                </form>
-                            </span>
-                        {% empty %}
-                            <p class="small text-muted mb-0">Brak dodanych zainteresowań.</p>
-                        {% endfor %}
-                    </div>
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label">Imię i nazwisko</label><input name="full_name" class="form-control" required value="{{ profile.full_name|default:'' }}"></div>
+                    <div class="col-md-6"><label class="form-label">Tytuł zawodowy</label><input name="title" class="form-control" value="{{ profile.title|default:'' }}"></div>
+                    <div class="col-12"><label class="form-label">Podsumowanie</label><textarea name="summary" rows="4" class="form-control">{{ profile.summary|default:'' }}</textarea></div>
+                    <div class="col-md-4"><label class="form-label">E-mail</label><input name="email" type="email" class="form-control" value="{{ profile.email|default:'' }}"></div>
+                    <div class="col-md-4"><label class="form-label">Telefon</label><input name="phone" class="form-control" value="{{ profile.phone|default:'' }}"></div>
+                    <div class="col-md-4"><label class="form-label">Lokalizacja</label><input name="location" class="form-control" value="{{ profile.location|default:'' }}"></div>
+                    <div class="col-md-4"><label class="form-label">LinkedIn</label><input name="linkedin" class="form-control" placeholder="linkedin.com/in/…" value="{{ profile.linkedin|default:'' }}"></div>
+                    <div class="col-md-4"><label class="form-label">GitHub</label><input name="github" class="form-control" placeholder="github.com/…" value="{{ profile.github|default:'' }}"></div>
+                    <div class="col-md-4"><label class="form-label">Strona WWW</label><input name="website" class="form-control" value="{{ profile.website|default:'' }}"></div>
+                    <div class="col-12"><label class="form-label">Klauzula RODO <span class="text-muted fw-normal small">(dopisywana na dole PDF i publicznej wersji)</span></label><textarea name="rodo_clause" rows="3" class="form-control small">{% if profile %}{{ profile.rodo_clause }}{% else %}Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO).{% endif %}</textarea></div>
                 </div>
-
             </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Zapisz</button></div>
+        </form>
+    </div>
+</div>
 
-            <!-- PRAWA KOLUMNA (MAIN CONTENT): PODSUMOWANIE, DOŚWIADCZENIE, EDUKACJA -->
-            <div class="col-lg-8 p-4 p-md-5">
-                
-                <!-- PODSUMOWANIE ZAWODOWE / BIO -->
-                <div class="mb-5">
-                    <div class="d-flex align-items-center gap-2 mb-3">
-                        <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">👤</span>
-                        <h4 class="fw-bold text-body mb-0">Podsumowanie Zawodowe</h4>
-                    </div>
-                    <div class="text-body lead fs-6" style="line-height: 1.7;">
-                        {{ profile.summary|linebreaks }}
-                    </div>
+<!-- ================= MODAL: POZYCJE CV ================= -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="itemModalTitle">Edycja</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+
+            <form method="POST" data-kind="experience" data-add="{% url 'cv_experience_add' %}" data-edit="/cv/doswiadczenie/{id}/zapisz/" data-title="Stanowisko" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-6"><label class="form-label">Stanowisko</label><input name="job_title" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label">Firma</label><input name="company" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label">Od</label><input name="start_date" type="month" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label">Do</label><input name="end_date" type="month" class="form-control"></div>
+                    <div class="col-md-4 d-flex align-items-end"><label class="form-check"><input type="checkbox" name="is_current" class="form-check-input"> obecnie pracuję</label></div>
+                    <div class="col-12"><label class="form-label">Lokalizacja / tryb</label><input name="location" class="form-control" placeholder="np. Warszawa / zdalnie"></div>
+                    <div class="col-12"><label class="form-label">Obowiązki i osiągnięcia</label><textarea name="description" rows="6" class="form-control" placeholder="- Zautomatyzowałem raportowanie, oszczędzając 10 h tygodniowo&#10;- Wdrożyłem…"></textarea></div>
                 </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
 
-                <!-- DOŚWIADCZENIE ZAWODOWE -->
-                <div class="mb-5">
-                    <div class="d-flex align-items-center justify-content-between mb-4">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-briefcase" aria-hidden="true"></i></span>
-                            <h4 class="fw-bold text-body mb-0">Doświadczenie Zawodowe</h4>
-                        </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addExperienceModal">
-                            + Dodaj
-                        </button>
-                    </div>
-
-                    <div class="timeline">
-                        {% for exp in experiences %}
-                            <div class="timeline-item">
-                                <div class="timeline-dot"></div>
-                                <div class="d-flex justify-content-between align-items-start mb-1 flex-wrap gap-1">
-                                    <div>
-                                        <h5 class="fw-bold text-body mb-0 fs-6">{{ exp.job_title }}</h5>
-                                        <span class="text-primary fw-semibold small">{{ exp.company }}</span>
-                                        {% if exp.location %}
-                                            <span class="text-muted small"> • {{ exp.location }}</span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="badge bg-body-secondary text-body border px-2.5 py-1 rounded-pill small font-monospace">
-                                            {% if exp.start_date %}{{ exp.start_date|date:"m.Y" }}{% else %}—{% endif %} — {% if exp.is_current or not exp.end_date %}<span class="text-primary fw-bold">Obecnie</span>{% else %}{{ exp.end_date|date:"m.Y" }}{% endif %}
-                                        </span>
-                                        <!-- Przyciski edycji/usuwania -->
-                                        <div class="no-print d-flex gap-1">
-                                            <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditExperienceModal({{ exp.pk }}, '{{ exp.job_title|escapejs }}', '{{ exp.company|escapejs }}', '{{ exp.location|escapejs }}', '{{ exp.start_date|date:'Y-m-d'|default:'' }}', '{{ exp.end_date|date:'Y-m-d'|default:'' }}', {{ exp.is_current|yesno:'true,false' }}, '{{ exp.description|escapejs }}')" title="Edytuj">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <form method="POST" action="{% url 'cv_experience_delete' exp.pk %}" class="d-inline" onsubmit="return confirm('Czy na pewno usunąć stanowisko {{ exp.job_title }} w {{ exp.company }}?')">
-                                                {% csrf_token %}
-                                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="text-muted small mt-2" style="line-height: 1.6;">
-                                    {{ exp.description|linebreaks }}
-                                </div>
-                            </div>
-                        {% empty %}
-                            <p class="text-muted small mb-0">Brak wpisów doświadczenia. Kliknij "+ Dodaj" aby dodać swoje stanowiska.</p>
-                        {% endfor %}
-                    </div>
+            <form method="POST" enctype="multipart/form-data" data-kind="project" data-add="{% url 'cv_project_add' %}" data-edit="/cv/projekt/{id}/zapisz/" data-title="Projekt" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-6"><label class="form-label">Nazwa</label><input name="title" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label">Rola</label><input name="role" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label">Technologie (po przecinku)</label><input name="technologies" class="form-control" placeholder="Python, Django, PostgreSQL"></div>
+                    <div class="col-md-6"><label class="form-label">Link</label><input name="url" class="form-control" placeholder="github.com/…"></div>
+                    <div class="col-12"><label class="form-label">Opis</label><textarea name="description" rows="5" class="form-control"></textarea></div>
+                    <div class="col-12"><label class="form-label">Zrzut ekranu / miniatura</label><input type="file" name="image" accept="image/*" class="form-control">
+                        <label class="small mt-1"><input type="checkbox" name="remove_image" value="1" class="form-check-input me-1">usuń obecne zdjęcie</label></div>
                 </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
 
-                <!-- PROJEKTY & REALIZACJE -->
-                <div class="mb-5">
-                    <div class="d-flex align-items-center justify-content-between mb-4">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i></span>
-                            <h4 class="fw-bold text-body mb-0">Wybrane Projekty</h4>
-                        </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addProjectModal">
-                            + Dodaj
-                        </button>
-                    </div>
+            <form method="POST" data-kind="education" data-add="{% url 'cv_education_add' %}" data-edit="/cv/edukacja/{id}/zapisz/" data-title="Wykształcenie" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-6"><label class="form-label">Uczelnia / szkoła</label><input name="school" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label">Tytuł / stopień</label><input name="degree" class="form-control" required placeholder="np. Magister inżynier"></div>
+                    <div class="col-md-8"><label class="form-label">Kierunek</label><input name="field_of_study" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label">Lata</label><input name="years" class="form-control" placeholder="2015 – 2020"></div>
+                    <div class="col-12"><label class="form-label">Opis</label><textarea name="description" rows="3" class="form-control"></textarea></div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
 
+            <form method="POST" data-kind="certificate" data-add="{% url 'cv_certificate_add' %}" data-edit="/cv/certyfikat/{id}/zapisz/" data-title="Certyfikat" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-8"><label class="form-label">Nazwa</label><input name="title" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label">Rok</label><input name="year" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label">Wydawca</label><input name="issuer" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label">Numer certyfikatu</label><input name="credential_id" class="form-control"></div>
+                    <div class="col-12"><label class="form-label">Link do weryfikacji</label><input name="url" class="form-control"></div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
+
+            <form method="POST" data-kind="skill" data-add="{% url 'cv_skill_add' %}" data-edit="/cv/umiejetnosc/{id}/zapisz/" data-title="Umiejętność" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-6"><label class="form-label">Umiejętność</label><input name="name" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label">Kategoria</label><input name="category" class="form-control" list="skillCats" value="Umiejętności techniczne">
+                        <datalist id="skillCats">{% for c in skill_categories %}<option value="{{ c }}">{% endfor %}<option value="Umiejętności techniczne"><option value="Narzędzia"><option value="Umiejętności miękkie"></datalist></div>
+                    <div class="col-12"><label class="form-label">Poziom: <span id="levelOut">4</span>/5 <span class="text-muted small fw-normal">(widoczny tylko, jeśli wersja ma włączone poziomy)</span></label><input type="range" name="level" min="1" max="5" value="4" class="form-range" oninput="document.getElementById('levelOut').textContent=this.value"></div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
+
+            <form method="POST" data-kind="language" data-add="{% url 'cv_language_add' %}" data-edit="/cv/jezyk/{id}/zapisz/" data-title="Język" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body row g-3">
+                    <div class="col-md-7"><label class="form-label">Język</label><input name="name" class="form-control" required></div>
+                    <div class="col-md-5"><label class="form-label">Poziom</label><select name="level" class="form-select">{% for lvl in cefr_levels %}<option value="{{ lvl }}">{{ lvl }}</option>{% endfor %}</select></div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
+
+            <form method="POST" data-kind="hobby" data-add="{% url 'cv_hobby_add' %}" data-edit="/cv/hobby/{id}/zapisz/" data-title="Zainteresowanie" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body"><label class="form-label">Zainteresowanie</label><input name="name" class="form-control" required></div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz</button></div>
+            </form>
+
+            <form method="POST" data-kind="version" data-add="{% url 'cv_version_add' %}" data-edit="/cv/wersje/{id}/zapisz/" data-title="Wersja CV" class="cv-form d-none">
+                {% csrf_token %}
+                <div class="modal-body">
                     <div class="row g-3">
-                        {% for p in projects %}
-                            <div class="col-12">
-                                <div class="p-3.5 bg-body rounded-4 border shadow-sm position-relative">
-                                    <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
-                                        <div>
-                                            <h5 class="fw-bold text-body mb-0 fs-6 d-flex align-items-center gap-2">
-                                                {{ p.title }}
-                                                {% if p.url %}
-                                                    <a href="{{ p.url }}" target="_blank" class="text-primary text-decoration-none small" title="Otwórz link do projektu">
-                                                        <i class="bi bi-box-arrow-up-right"></i>
-                                                    </a>
-                                                {% endif %}
-                                            </h5>
-                                            {% if p.role %}
-                                                <span class="text-primary fw-medium small">{{ p.role }}</span>
-                                            {% endif %}
-                                        </div>
-                                        <div class="no-print d-flex gap-1">
-                                            <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditProjectModal({{ p.pk }}, '{{ p.title|escapejs }}', '{{ p.role|escapejs }}', '{{ p.technologies|escapejs }}', '{{ p.url|escapejs }}', '{{ p.description|escapejs }}')" title="Edytuj">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <form method="POST" action="{% url 'cv_project_delete' p.pk %}" class="d-inline" onsubmit="return confirm('Usunąć projekt {{ p.title }}?')">
-                                                {% csrf_token %}
-                                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-
-                                    {% if p.technologies %}
-                                        <div class="mb-2 d-flex flex-wrap gap-1">
-                                            {% for tech in p.technologies.split %}
-                                                <span class="badge bg-body-secondary text-body border px-2 py-0.5 rounded-pill small" style="font-size: 0.72rem;">{{ tech|cut:"," }}</span>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-
-                                    {% if p.description %}
-                                        <div class="text-muted small mt-2" style="line-height: 1.6;">
-                                            {{ p.description|linebreaks }}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        {% empty %}
-                            <div class="col-12">
-                                <p class="text-muted small mb-0">Brak dodanych projektów. Kliknij "+ Dodaj" aby dodać swoje projekty.</p>
-                            </div>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- EDUKACJA -->
-                <div>
-                    <div class="d-flex align-items-center justify-content-between mb-4">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
-                            <h4 class="fw-bold text-body mb-0">Edukacja & Kształcenie</h4>
+                        <div class="col-md-8"><label class="form-label">Nazwa (tylko dla Ciebie)</label><input name="name" class="form-control" required placeholder="np. Analityk danych — ogólne"></div>
+                        <div class="col-md-4"><label class="form-label">Język nagłówków</label><select name="language" class="form-select"><option value="pl">Polski</option><option value="en">Angielski</option></select></div>
+                        <div class="col-12"><label class="form-label">Tytuł zawodowy <span class="text-muted small fw-normal">(puste = z profilu)</span></label><input name="title_override" class="form-control"></div>
+                        <div class="col-12"><label class="form-label">Podsumowanie <span class="text-muted small fw-normal">(puste = z profilu)</span></label><textarea name="summary_override" rows="3" class="form-control"></textarea></div>
+                        <div class="col-12 d-flex flex-wrap gap-3">
+                            <label class="form-check"><input type="checkbox" name="is_public" class="form-check-input"> Publiczny link aktywny</label>
+                            <label class="form-check"><input type="checkbox" name="show_photo" class="form-check-input" checked> Zdjęcie</label>
+                            <label class="form-check"><input type="checkbox" name="show_contact" class="form-check-input" checked> E-mail i telefon</label>
+                            <label class="form-check"><input type="checkbox" name="show_skill_levels" class="form-check-input"> Poziomy umiejętności</label>
+                            <label class="form-check"><input type="checkbox" name="show_rodo" class="form-check-input" checked> Klauzula RODO</label>
                         </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addEducationModal">
-                            + Dodaj
-                        </button>
+                        <div class="col-12"><label class="form-label">Klauzula RODO w tej wersji <span class="text-muted small fw-normal">(puste = z profilu; np. inna treść dla konkretnej firmy)</span></label><textarea name="rodo_override" rows="2" class="form-control small"></textarea></div>
+                        <div class="col-12"><label class="form-check fw-semibold"><input type="checkbox" name="select_items" class="form-check-input" id="selectItemsToggle"> Pokaż tylko wybrane pozycje</label></div>
                     </div>
-
-                    <div class="timeline">
-                        {% for edu in educations %}
-                            <div class="timeline-item">
-                                <div class="timeline-dot"></div>
-                                <div class="d-flex justify-content-between align-items-start mb-1 flex-wrap gap-1">
-                                    <div>
-                                        <h5 class="fw-bold text-body mb-0 fs-6">{{ edu.degree }} - {{ edu.field_of_study }}</h5>
-                                        <span class="text-primary fw-semibold small">{{ edu.school }}</span>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="badge bg-body-secondary text-body border px-2.5 py-1 rounded-pill small font-monospace">
-                                            {{ edu.years }}
-                                        </span>
-                                        <div class="no-print d-flex gap-1">
-                                            <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditEducationModal({{ edu.pk }}, '{{ edu.school|escapejs }}', '{{ edu.degree|escapejs }}', '{{ edu.field_of_study|escapejs }}', '{{ edu.years|escapejs }}', '{{ edu.description|escapejs }}')" title="Edytuj">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <form method="POST" action="{% url 'cv_education_delete' edu.pk %}" class="d-inline" onsubmit="return confirm('Czy na pewno usunąć wpis edukacji?')">
-                                                {% csrf_token %}
-                                                <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                                {% if edu.description %}
-                                    <div class="text-muted small mt-2" style="line-height: 1.6;">
-                                        {{ edu.description|linebreaks }}
-                                    </div>
-                                {% endif %}
-                            </div>
-                        {% empty %}
-                            <p class="text-muted small mb-0">Brak wpisów edukacji. Kliknij "+ Dodaj" aby dodać uczelnię lub szkołę.</p>
-                        {% endfor %}
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ============================================= -->
-<!-- MODALE DO EDYCJI CV                           -->
-<!-- ============================================= -->
-
-<!-- 1. Modal: Edycja Profilu -->
-<div class="modal fade" id="editProfileModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold"><i class="bi bi-pencil" aria-hidden="true"></i> Edytuj Profil CV</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" action="{% url 'cv_profile_update' %}" enctype="multipart/form-data">
-                {% csrf_token %}
-                <div class="modal-body p-4 row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Imię i nazwisko</label>
-                        <input type="text" name="full_name" class="form-control" value="{{ profile.full_name }}" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Tytuł zawodowy (Rola)</label>
-                        <input type="text" name="title" class="form-control" value="{{ profile.title }}" required>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-medium">Podsumowanie zawodowe (Bio)</label>
-                        <textarea name="summary" class="form-control" rows="4">{{ profile.summary }}</textarea>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Email</label>
-                        <input type="email" name="email" class="form-control" value="{{ profile.email }}">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Telefon</label>
-                        <input type="text" name="phone" class="form-control" value="{{ profile.phone }}">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Lokalizacja (np. Warszawa, Polska)</label>
-                        <input type="text" name="location" class="form-control" value="{{ profile.location }}">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">LinkedIn URL</label>
-                        <input type="url" name="linkedin" class="form-control" value="{{ profile.linkedin }}" placeholder="https://linkedin.com/in/...">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">GitHub URL</label>
-                        <input type="url" name="github" class="form-control" value="{{ profile.github }}" placeholder="https://github.com/...">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Strona WWW / Portfolio</label>
-                        <input type="url" name="website" class="form-control" value="{{ profile.website }}">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-medium">Zdjęcie profilowe (Awatar)</label>
-                        <input type="file" name="avatar" class="form-control" accept="image/*">
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Zapisz profil</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- 2. Modal: Dodaj / Edytuj Doświadczenie -->
-<div class="modal fade" id="addExperienceModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="expModalTitle"><i class="bi bi-briefcase" aria-hidden="true"></i> Doświadczenie zawodowe</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" id="expForm" action="{% url 'cv_experience_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4 row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Stanowisko</label>
-                        <input type="text" name="job_title" id="exp_job_title" class="form-control" placeholder="np. Senior Data Analyst" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Firma / Organizacja</label>
-                        <input type="text" name="company" id="exp_company" class="form-control" placeholder="np. Tech Solutions Sp. z o.o." required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-medium">Data rozpoczęcia</label>
-                        <input type="date" name="start_date" id="exp_start_date" class="form-control" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-medium">Data zakończenia</label>
-                        <input type="date" name="end_date" id="exp_end_date" class="form-control">
-                    </div>
-                    <div class="col-12">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="is_current" id="exp_is_current" onchange="toggleExpCurrent(this)">
-                            <label class="form-check-label small" for="exp_is_current">Aktualnie pracuję na tym stanowisku</label>
+                    <div id="versionItems" class="mt-2 d-none">
+                        {% with items=all_items %}
+                        <div class="row g-3">
+                            <div class="col-md-6"><div class="small fw-semibold mb-1">Doświadczenie</div>{% for o in items.experiences %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="experiences" value="{{ o.pk }}"> {{ o.job_title }} — {{ o.company }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-6"><div class="small fw-semibold mb-1">Projekty</div>{% for o in items.projects %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="projects" value="{{ o.pk }}"> {{ o.title }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-6"><div class="small fw-semibold mb-1">Wykształcenie</div>{% for o in items.educations %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="educations" value="{{ o.pk }}"> {{ o.degree }} — {{ o.school }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-6"><div class="small fw-semibold mb-1">Certyfikaty</div>{% for o in items.certificates %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="certificates" value="{{ o.pk }}"> {{ o.title }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-6"><div class="small fw-semibold mb-1">Umiejętności</div>{% for o in items.skills %}<label class="form-check form-check-inline small"><input type="checkbox" class="form-check-input" name="skills" value="{{ o.pk }}"> {{ o.name }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-3"><div class="small fw-semibold mb-1">Języki</div>{% for o in items.languages %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="languages" value="{{ o.pk }}"> {{ o.name }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
+                            <div class="col-md-3"><div class="small fw-semibold mb-1">Zainteresowania</div>{% for o in items.hobbies %}<label class="form-check small"><input type="checkbox" class="form-check-input" name="hobbies" value="{{ o.pk }}"> {{ o.name }}</label>{% empty %}<span class="small text-muted">brak</span>{% endfor %}</div>
                         </div>
+                        {% endwith %}
                     </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-medium">Opis obowiązków i kluczowych osiągnięć</label>
-                        <textarea name="description" id="exp_description" class="form-control" rows="4" placeholder="• Projektowanie i wdrażanie procesów ETL&#10;• Optymalizacja zapytań SQL..."></textarea>
-                    </div>
+                    <p class="small text-muted mt-3 mb-0"><i class="bi bi-translate me-1"></i>Wersja angielska tłumaczy nagłówki sekcji i daty; treść opisów wpisujesz sam (np. w podsumowaniu tej wersji).</p>
                 </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Zapisz</button>
-                </div>
+                <div class="modal-footer"><button class="btn btn-primary">Zapisz wersję</button></div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- 3. Modal: Dodaj / Edytuj Edukację -->
-<div class="modal fade" id="addEducationModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="eduModalTitle"><i class="bi bi-mortarboard" aria-hidden="true"></i> Edukacja</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" id="eduForm" action="{% url 'cv_education_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4 row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Uczelnia / Szkoła</label>
-                        <input type="text" name="school" id="edu_school" class="form-control" placeholder="np. Politechnika Warszawska" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Stopień / Tytuł</label>
-                        <input type="text" name="degree" id="edu_degree" class="form-control" placeholder="np. Inżynier / Magister" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Kierunek / Specjalizacja</label>
-                        <input type="text" name="field_of_study" id="edu_field" class="form-control" placeholder="np. Informatyka Stosowana" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Lata nauki</label>
-                        <input type="text" name="years" id="edu_years" class="form-control" placeholder="np. 2018 - 2022" required>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-medium">Dodatkowy opis (opcjonalnie)</label>
-                        <textarea name="description" id="edu_description" class="form-control" rows="2" placeholder="np. Specjalizacja w inżynierii oprogramowania..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Zapisz</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- 4. Modal: Dodaj Umiejętność -->
-<div class="modal fade" id="addSkillModal" tabindex="-1" aria-hidden="true">
+<!-- ================= MODAL: KADROWANIE ZDJĘCIA ================= -->
+<div class="modal fade" id="avatarCropModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold"><i class="bi bi-lightning" aria-hidden="true"></i> Dodaj Umiejętność</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" action="{% url 'cv_skill_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Nazwa umiejętności / Technologii</label>
-                        <input type="text" name="name" class="form-control" placeholder="np. Python, Django, PostgreSQL, Docker" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Kategoria</label>
-                        <input type="text" name="category" class="form-control" list="categorySuggestions" value="Języki i Technologie" required>
-                        <datalist id="categorySuggestions">
-                            <option value="Języki programowania">
-                            <option value="Frameworki & Biblioteki">
-                            <option value="Bazy Danych">
-                            <option value="DevOps & Chmura">
-                            <option value="Narzędzia & Analityka">
-                            <option value="Umiejętności miękkie">
-                        </datalist>
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Dodaj</button>
-                </div>
-            </form>
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Wykadruj zdjęcie</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body p-0 bg-dark"><img id="avatarCropImg" alt="" style="display:block;max-width:100%"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-primary" id="avatarCropOk">Użyj</button></div>
         </div>
     </div>
 </div>
 
-<!-- 5. Modal: Dodaj Język -->
-<div class="modal fade" id="addLanguageModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">🌍 Dodaj Język Obcy</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" action="{% url 'cv_language_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Język</label>
-                        <input type="text" name="name" class="form-control" placeholder="np. Angielski, Niemiecki" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Poziom biegłości</label>
-                        <select name="level" class="form-select">
-                            <option value="Ojczysty (Native)">Ojczysty (Native)</option>
-                            <option value="C2 (Biegły)">C2 (Biegły)</option>
-                            <option value="C1 (Zaawansowany)">C1 (Zaawansowany)</option>
-                            <option value="B2 (Średniozaawansowany wyższy)" selected>B2 (Średniozaawansowany wyższy)</option>
-                            <option value="B1 (Średniozaawansowany)">B1 (Średniozaawansowany)</option>
-                            <option value="A2 (Podstawowy wyższy)">A2 (Podstawowy wyższy)</option>
-                            <option value="A1 (Początkujący)">A1 (Początkujący)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Dodaj</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- 6. Modal: Dodaj Certyfikat -->
-<div class="modal fade" id="addCertificateModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold"><i class="bi bi-trophy" aria-hidden="true"></i> Dodaj Certyfikat / Kurs</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" action="{% url 'cv_certificate_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Nazwa certyfikatu / Kursu</label>
-                        <input type="text" name="title" class="form-control" placeholder="np. AWS Certified Cloud Practitioner" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Wydawca / Instytucja</label>
-                        <input type="text" name="issuer" class="form-control" placeholder="np. Amazon Web Services / Coursera" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Data / Rok</label>
-                        <input type="text" name="year" class="form-control" placeholder="np. 2024">
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Dodaj</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- 7. Modal: Dodaj / Edytuj Projekt -->
-<div class="modal fade" id="addProjectModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="projectModalTitle"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Projekt / Realizacja</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" id="projectForm" action="{% url 'cv_project_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4 row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Nazwa projektu</label>
-                        <input type="text" name="title" id="proj_title" class="form-control" placeholder="np. System Zarządzania Biblioteką i Kolekcją" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Rola / Funkcja w projekcie</label>
-                        <input type="text" name="role" id="proj_role" class="form-control" placeholder="np. Główny Programista / Architekt">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Technologie (oddzielone spacją lub przecinkiem)</label>
-                        <input type="text" name="technologies" id="proj_tech" class="form-control" placeholder="np. Python, Django, PostgreSQL, Docker, Nginx">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-medium">Link do projektu / GitHub</label>
-                        <input type="url" name="url" id="proj_url" class="form-control" placeholder="https://github.com/...">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-medium">Opis projektu, wyzwań i osiągnięć</label>
-                        <textarea name="description" id="proj_description" class="form-control" rows="3" placeholder="• Zaprojektowanie i wdrożenie aplikacji w architekturze MVC&#10;• Integracja zewnętrznych API i automatyzacja importu danych..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Zapisz projekt</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- 8. Modal: Dodaj Hobby -->
-<div class="modal fade" id="addHobbyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-body border rounded-4 shadow">
-            <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold"><i class="bi bi-bullseye" aria-hidden="true"></i> Dodaj Hobby / Zainteresowanie</h5>
-                <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form method="POST" action="{% url 'cv_hobby_add' %}">
-                {% csrf_token %}
-                <div class="modal-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Nazwa hobby</label>
-                        <input type="text" name="name" class="form-control" placeholder="np. Fotografia krajobrazowa, Gry planszowe, Płyty winylowe" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-medium">Ikona / Emoji</label>
-                        <input type="text" name="icon" class="form-control" list="hobbyIconSuggestions" value="📷" placeholder="np. 📷, 🎮, 🎵, 📚, ✈️, 🚴">
-                        <datalist id="hobbyIconSuggestions">
-                            <option value="📷">
-                            <option value="🎮">
-                            <option value="🎵">
-                            <option value="📚">
-                            <option value="✈️">
-                            <option value="🚴">
-                            <option value="☕">
-                            <option value="🎨">
-                            <option value="🏔️">
-                        </datalist>
-                    </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Anuluj</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Dodaj</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
+<script src="{% static 'vendor/cropperjs/cropper.min.js' %}"></script>
 <script>
-    function toggleExpCurrent(checkbox) {
-        const endDateInput = document.getElementById('exp_end_date');
-        if (checkbox.checked) {
-            endDateInput.value = '';
-            endDateInput.disabled = true;
-        } else {
-            endDateInput.disabled = false;
+document.addEventListener('DOMContentLoaded', () => {
+    const csrf = '{{ csrf_token }}';
+    const itemModalEl = document.getElementById('itemModal');
+    const itemModal = new bootstrap.Modal(itemModalEl);
+    const forms = [...itemModalEl.querySelectorAll('.cv-form')];
+
+    function monthValue(v) { return v ? String(v).slice(0, 7) : ''; }
+
+    function openForm(kind, id, data) {
+        forms.forEach(f => f.classList.add('d-none'));
+        const form = forms.find(f => f.dataset.kind === kind);
+        if (!form) return;
+        form.reset();
+        form.action = id ? form.dataset.edit.replace('{id}', id) : form.dataset.add;
+        document.getElementById('itemModalTitle').textContent = (id ? 'Edycja: ' : 'Nowa pozycja: ') + form.dataset.title.toLowerCase();
+        if (data) {
+            Object.entries(data).forEach(([key, value]) => {
+                const fields = form.querySelectorAll(`[name="${key}"]`);
+                fields.forEach(el => {
+                    if (el.type === 'checkbox') {
+                        el.checked = Array.isArray(value) ? value.includes(parseInt(el.value, 10)) : !!value;
+                    } else if (el.type === 'month') {
+                        el.value = monthValue(value);
+                    } else if (el.type !== 'file') {
+                        el.value = value ?? '';
+                    }
+                });
+            });
+            if (kind === 'skill') document.getElementById('levelOut').textContent = data.level || 4;
         }
+        if (kind === 'version') toggleVersionItems();
+        form.classList.remove('d-none');
+        itemModal.show();
     }
 
-    function openEditExperienceModal(pk, title, company, location, start, end, isCurrent, desc) {
-        document.getElementById('expModalTitle').textContent = '✏️ Edytuj Doświadczenie';
-        document.getElementById('expForm').action = `/cv/doswiadczenie/${pk}/zapisz/`;
-        document.getElementById('exp_job_title').value = title;
-        document.getElementById('exp_company').value = company;
-        document.getElementById('exp_start_date').value = start;
-        document.getElementById('exp_end_date').value = end;
-        document.getElementById('exp_is_current').checked = isCurrent;
-        document.getElementById('exp_end_date').disabled = isCurrent;
-        document.getElementById('exp_description').value = desc;
-
-        const modal = new bootstrap.Modal(document.getElementById('addExperienceModal'));
-        modal.show();
-    }
-
-    // Resetuj formularz przy dodawaniu nowego doświadczenia
-    document.getElementById('addExperienceModal').addEventListener('show.bs.modal', function (event) {
-        if (!event.relatedTarget || event.relatedTarget.getAttribute('data-bs-target') !== '#addExperienceModal') return;
-        document.getElementById('expModalTitle').textContent = '💼 Doświadczenie zawodowe';
-        document.getElementById('expForm').action = `{% url 'cv_experience_add' %}`;
-        document.getElementById('exp_job_title').value = '';
-        document.getElementById('exp_company').value = '';
-        document.getElementById('exp_start_date').value = '';
-        document.getElementById('exp_end_date').value = '';
-        document.getElementById('exp_end_date').disabled = false;
-        document.getElementById('exp_is_current').checked = false;
-        document.getElementById('exp_description').value = '';
+    document.addEventListener('click', e => {
+        const add = e.target.closest('[data-cv-new]');
+        if (add) { openForm(add.dataset.cvNew, null, null); return; }
+        const edit = e.target.closest('[data-cv-edit]');
+        if (edit) { openForm(edit.dataset.cvEdit, edit.dataset.cvId, JSON.parse(edit.dataset.cvJson || '{}')); return; }
+        const copy = e.target.closest('[data-copy]');
+        if (copy) {
+            const input = document.querySelector(copy.dataset.copy);
+            input.select();
+            (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.resolve(document.execCommand('copy')))
+                .then(() => { copy.innerHTML = '<i class="bi bi-check2 me-1"></i>Skopiowano'; setTimeout(() => copy.innerHTML = '<i class="bi bi-copy me-1"></i>Kopiuj', 1600); });
+        }
     });
 
-    function openEditProjectModal(pk, title, role, tech, url, desc) {
-        document.getElementById('projectModalTitle').textContent = '✏️ Edytuj Projekt';
-        document.getElementById('projectForm').action = `/cv/projekt/${pk}/zapisz/`;
-        document.getElementById('proj_title').value = title;
-        document.getElementById('proj_role').value = role;
-        document.getElementById('proj_tech').value = tech;
-        document.getElementById('proj_url').value = url;
-        document.getElementById('proj_description').value = desc;
+    // Wersje: lista pozycji tylko przy „tylko wybrane”
+    const toggle = document.getElementById('selectItemsToggle');
+    function toggleVersionItems() { document.getElementById('versionItems').classList.toggle('d-none', !toggle.checked); }
+    if (toggle) toggle.addEventListener('change', toggleVersionItems);
 
-        const modal = new bootstrap.Modal(document.getElementById('addProjectModal'));
-        modal.show();
-    }
-
-    document.getElementById('addProjectModal').addEventListener('show.bs.modal', function (event) {
-        if (!event.relatedTarget || event.relatedTarget.getAttribute('data-bs-target') !== '#addProjectModal') return;
-        document.getElementById('projectModalTitle').textContent = '🚀 Projekt / Realizacja';
-        document.getElementById('projectForm').action = `{% url 'cv_project_add' %}`;
-        document.getElementById('proj_title').value = '';
-        document.getElementById('proj_role').value = '';
-        document.getElementById('proj_tech').value = '';
-        document.getElementById('proj_url').value = '';
-        document.getElementById('proj_description').value = '';
+    // Przeciąganie — zapis kolejności
+    document.querySelectorAll('[data-sortable]').forEach(list => {
+        new Sortable(list, {
+            animation: 150, handle: list.classList.contains('cv-chips') ? undefined : '.cv-handle',
+            draggable: list.classList.contains('cv-chips') ? '.cv-chip' : '.cv-item',
+            onEnd: () => {
+                const ids = [...list.querySelectorAll(':scope > [data-id]')].map(el => el.dataset.id);
+                fetch('{% url "cv_reorder" %}', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                    body: JSON.stringify({ kind: list.dataset.sortable, ids })
+                });
+            }
+        });
     });
 
-    function openEditEducationModal(pk, school, degree, field, years, desc) {
-        document.getElementById('eduModalTitle').textContent = '✏️ Edytuj Edukację';
-        document.getElementById('eduForm').action = `/cv/edukacja/${pk}/zapisz/`;
-        document.getElementById('edu_school').value = school;
-        document.getElementById('edu_degree').value = degree;
-        document.getElementById('edu_field').value = field;
-        document.getElementById('edu_years').value = years;
-        document.getElementById('edu_description').value = desc;
-
-        const modal = new bootstrap.Modal(document.getElementById('addEducationModal'));
-        modal.show();
-    }
-
-    document.getElementById('addEducationModal').addEventListener('show.bs.modal', function (event) {
-        if (!event.relatedTarget || event.relatedTarget.getAttribute('data-bs-target') !== '#addEducationModal') return;
-        document.getElementById('eduModalTitle').textContent = '🎓 Edukacja';
-        document.getElementById('eduForm').action = `{% url 'cv_education_add' %}`;
-        document.getElementById('edu_school').value = '';
-        document.getElementById('edu_degree').value = '';
-        document.getElementById('edu_field').value = '';
-        document.getElementById('edu_years').value = '';
-        document.getElementById('edu_description').value = '';
+    // Zdjęcie profilowe: kadrowanie do kwadratu i zmniejszenie
+    const pick = document.getElementById('avatarPick');
+    const cropModalEl = document.getElementById('avatarCropModal');
+    const cropImg = document.getElementById('avatarCropImg');
+    const profileModalEl = document.getElementById('profileModal');
+    let cropper = null;
+    pick.addEventListener('change', () => {
+        const f = pick.files[0];
+        if (!f) return;
+        cropImg.src = URL.createObjectURL(f);
+        bootstrap.Modal.getOrCreateInstance(profileModalEl).hide();
+        bootstrap.Modal.getOrCreateInstance(cropModalEl).show();
     });
+    cropModalEl.addEventListener('shown.bs.modal', () => { if (cropper) cropper.destroy(); cropper = new Cropper(cropImg, { aspectRatio: 1, viewMode: 1, autoCropArea: 0.9 }); });
+    cropModalEl.addEventListener('hidden.bs.modal', () => { if (cropper) { cropper.destroy(); cropper = null; } pick.value = ''; bootstrap.Modal.getOrCreateInstance(profileModalEl).show(); });
+    document.getElementById('avatarCropOk').addEventListener('click', () => {
+        const canvas = cropper.getCroppedCanvas({ width: 600, height: 600, imageSmoothingQuality: 'high' });
+        canvas.toBlob(blob => {
+            const dt = new DataTransfer();
+            dt.items.add(new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
+            document.getElementById('avatarFile').files = dt.files;
+            const prev = document.getElementById('avatarPreview');
+            prev.src = canvas.toDataURL('image/jpeg', 0.85);
+            prev.classList.remove('d-none');
+            bootstrap.Modal.getOrCreateInstance(cropModalEl).hide();
+        }, 'image/jpeg', 0.88);
+    });
+});
 </script>
-
 {% endblock %}
