@@ -86,7 +86,7 @@
                             </div>
 
                             <button type="submit" class="btn btn-primary rounded-pill px-4 w-100 fw-semibold shadow-sm">
-                                💾 Zapisz limit budżetowy
+                                <i class="bi bi-floppy" aria-hidden="true"></i> Zapisz limit budżetowy
                             </button>
                         </form>
                     </div>
@@ -139,7 +139,7 @@
                                         </div>
                                     </div>
                                     <div class="progress rounded-pill" style="height: 6px;">
-                                        <div class="progress-bar {% if b.percentage >= 100 %}bg-danger{% elif b.percentage >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ b.percentage }}%;"></div>
+                                        <div class="progress-bar {% if b.percentage >= 100 %}bg-danger{% elif b.percentage >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ b.percentage|stringformat:".2f" }}%;"></div>
                                     </div>
                                     <div class="d-flex justify-content-between text-muted small mt-1.5" style="font-size: 0.72rem;">
                                         <span>Wydano: <strong>{{ b.spent|floatformat:2 }} PLN</strong> ({{ b.percentage|floatformat:0 }}%)</span>
@@ -238,7 +238,7 @@
                             </div>
 
                             <button type="submit" class="btn btn-warning rounded-pill px-4 w-100 fw-semibold shadow-sm text-dark">
-                                💾 Zapisz płatność stałą
+                                <i class="bi bi-floppy" aria-hidden="true"></i> Zapisz płatność stałą
                             </button>
                         </form>
                     </div>
@@ -306,7 +306,7 @@
                                             </div>
                                             {% if item.progress_percentage is not None %}
                                                 <div class="progress rounded-pill mt-1" style="height: 5px;">
-                                                    <div class="progress-bar bg-info" style="width: {{ item.progress_percentage }}%;"></div>
+                                                    <div class="progress-bar bg-info" style="width: {{ item.progress_percentage|stringformat:".2f" }}%;"></div>
                                                 </div>
                                             {% endif %}
                                         </div>
@@ -357,7 +357,7 @@
                                 {{ category_form.default_budget_limit }}
                             </div>
                             <button type="submit" class="btn btn-info rounded-pill px-4 w-100 fw-semibold shadow-sm text-dark">
-                                ➕ Dodaj kategorię
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Dodaj kategorię
                             </button>
                         </form>
                     </div>
@@ -366,7 +366,7 @@
                 <!-- Prawa kolumna: Kategorie wydatków i przychodów -->
                 <div class="col-12 col-lg-8">
                     <div class="card bg-body border shadow-sm rounded-4 p-4 mb-4">
-                        <h6 class="fw-bold text-danger mb-3">🔴 Kategorie Wydatków ({{ categories_expense.count }})</h6>
+                        <h6 class="fw-bold text-danger mb-3"><span class="dot dot-bad" aria-hidden="true"></span> Kategorie Wydatków ({{ categories_expense.count }})</h6>
                         <div class="d-flex flex-wrap gap-2">
                             {% for cat in categories_expense %}
                                 <div class="badge rounded-pill p-2 px-3 text-body d-flex align-items-center gap-2" style="background-color: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); font-size: 0.82rem;">
@@ -389,7 +389,7 @@
                     </div>
 
                     <div class="card bg-body border shadow-sm rounded-4 p-4">
-                        <h6 class="fw-bold text-success mb-3">🟢 Kategorie Przychodów ({{ categories_income.count }})</h6>
+                        <h6 class="fw-bold text-success mb-3"><span class="dot dot-ok" aria-hidden="true"></span> Kategorie Przychodów ({{ categories_income.count }})</h6>
                         <div class="d-flex flex-wrap gap-2">
                             {% for cat in categories_income %}
                                 <div class="badge rounded-pill p-2 px-3 text-body d-flex align-items-center gap-2" style="background-color: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); font-size: 0.82rem;">

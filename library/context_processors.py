@@ -1,0 +1,24 @@
+from django.core.cache import cache
+
+from .collections_meta import COLLECTIONS, collection_for_path
+
+
+def navigation(request):
+    """Dane do nawigacji: lista kolekcji z licznikami (cache 60 s) i aktywna kolekcja."""
+    if not getattr(request, 'user', None) or not request.user.is_authenticated:
+        return {}
+    counts = cache.get('nav_collection_counts')
+    if counts is None:
+        counts = {c['key']: c['model'].objects.count() for c in COLLECTIONS}
+        cache.set('nav_collection_counts', counts, 60)
+    nav = [
+        {'key': c['key'], 'name': c['name'], 'icon': c['icon'], 'url': c['list_url'],
+         'add_url': c['add_url'], 'path': c['path'], 'count': counts.get(c['key'], 0)}
+        for c in COLLECTIONS
+    ]
+    active = collection_for_path(request.path)
+    return {
+        'nav_collections': nav,
+        'active_collection': active['key'] if active else '',
+        'nav_total_items': sum(counts.values()),
+    }

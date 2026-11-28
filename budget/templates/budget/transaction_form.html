@@ -9,7 +9,7 @@
     <div class="card bg-body shadow-sm border rounded-4 overflow-hidden w-100" style="max-width: 650px;">
         <div class="card-header bg-body border-bottom px-4 py-3 d-flex align-items-center justify-content-between">
             <h4 class="mb-0 fw-bold text-body fs-5 d-flex align-items-center gap-2">
-                💳 {{ title }}
+                <i class="bi bi-credit-card" aria-hidden="true"></i> {{ title }}
             </h4>
             <a href="{% url 'budget_dashboard' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Anuluj</a>
         </div>
@@ -69,7 +69,7 @@
 
                 <!-- Paragon / Faktura -->
                 <div class="col-12">
-                    <label class="form-label fw-semibold small text-muted text-uppercase">📸 Zdjęcie paragonu / rachunku</label>
+                    <label class="form-label fw-semibold small text-muted text-uppercase"><i class="bi bi-camera" aria-hidden="true"></i> Zdjęcie paragonu / rachunku</label>
                     {{ form.receipt_image }}
                     {% if tx and tx.receipt_image %}
                         <div class="mt-2 small text-muted">
@@ -98,7 +98,7 @@
                 <div class="col-12 mt-4 d-flex justify-content-end gap-2 border-top pt-3">
                     <a href="{% url 'budget_dashboard' %}" class="btn btn-outline-secondary rounded-pill px-4">Anuluj</a>
                     <button type="submit" class="btn btn-primary rounded-pill px-5 fw-semibold shadow-sm">
-                        💾 Zapisz transakcję
+                        <i class="bi bi-floppy" aria-hidden="true"></i> Zapisz transakcję
                     </button>
                 </div>
             </form>

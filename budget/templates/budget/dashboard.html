@@ -24,10 +24,10 @@
 
         <!-- Akcje nagłówka -->
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <button type="button" class="btn btn-success btn-sm rounded-pill px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addIncomeModal">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addIncomeModal">
                 <i class="bi bi-plus-circle"></i> Dodaj pensję
             </button>
-            <button type="button" class="btn btn-danger btn-sm rounded-pill px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#quickTxModal">
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#quickTxModal">
                 <i class="bi bi-dash-circle"></i> Wpisz wydatek
             </button>
             <a href="{% url 'import_csv' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1">
@@ -88,7 +88,7 @@
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100 p-3 border-start border-4 border-success">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold text-uppercase">🟢 Planowane Pensje</span>
+                    <span class="text-muted small fw-bold text-uppercase"><span class="dot dot-ok" aria-hidden="true"></span> Planowane Pensje</span>
                     <div class="badge bg-success-subtle text-success rounded-pill px-2 py-1">
                         {{ income_received_percentage|floatformat:0 }}% wpłynęło
                     </div>
@@ -99,7 +99,7 @@
                     <span class="fw-semibold text-body">{{ received_planned_income|floatformat:2 }} zł</span>
                 </div>
                 <div class="progress mt-2" style="height: 6px;">
-                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ income_received_percentage }}%"></div>
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ income_received_percentage|stringformat:".2f" }}%"></div>
                 </div>
             </div>
         </div>
@@ -108,7 +108,7 @@
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100 p-3 border-start border-4 border-danger">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold text-uppercase">🔴 Planowane Wydatki</span>
+                    <span class="text-muted small fw-bold text-uppercase"><span class="dot dot-bad" aria-hidden="true"></span> Planowane Wydatki</span>
                     <div class="badge {% if execution_percentage > 100 %}bg-danger text-white{% elif execution_percentage > 85 %}bg-warning text-dark{% else %}bg-danger-subtle text-danger{% endif %} rounded-pill px-2 py-1">
                         {{ execution_percentage|floatformat:0 }}% wydano
                     </div>
@@ -119,7 +119,7 @@
                     <span class="fw-semibold text-body">{{ total_actual_spent|floatformat:2 }} zł</span>
                 </div>
                 <div class="progress mt-2" style="height: 6px;">
-                    <div class="progress-bar {% if execution_percentage > 100 %}bg-danger{% elif execution_percentage > 85 %}bg-warning{% else %}bg-primary{% endif %}" role="progressbar" style="width: {{ execution_percentage }}%"></div>
+                    <div class="progress-bar {% if execution_percentage > 100 %}bg-danger{% elif execution_percentage > 85 %}bg-warning{% else %}bg-primary{% endif %}" role="progressbar" style="width: {{ execution_percentage|stringformat:".2f" }}%"></div>
                 </div>
             </div>
         </div>
@@ -128,12 +128,12 @@
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100 p-3 border-start border-4 {% if planned_balance >= 0 %}border-primary{% else %}border-warning{% endif %}">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold text-uppercase">💎 Planowany Bilans</span>
+                    <span class="text-muted small fw-bold text-uppercase"><i class="bi bi-gem" aria-hidden="true"></i> Planowany Bilans</span>
                     <span class="badge {% if planned_balance >= 0 %}bg-primary-subtle text-primary{% else %}bg-danger text-white{% endif %} rounded-pill px-2 py-1">
                         {% if planned_balance >= 0 %}Wolne środki{% else %}Deficyt!{% endif %}
                     </span>
                 </div>
-                <div class="h3 fw-bold {% if planned_balance >= 0 %}text-primary{% else %}text-danger{% endif %} mb-1">
+                <div class="h3 fw-bold {% if planned_balance >= 0 %}text-success keep-color{% else %}text-danger keep-color{% endif %} mb-1">
                     {% if planned_balance >= 0 %}+{% endif %}{{ planned_balance|floatformat:2 }} <span class="fs-6 text-muted">zł</span>
                 </div>
                 <div class="d-flex align-items-center justify-content-between text-muted small">
@@ -152,7 +152,7 @@
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100 p-3 border-start border-4 border-info">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted small fw-bold text-uppercase">🏦 Saldo Wszystkich Kont</span>
+                    <span class="text-muted small fw-bold text-uppercase"><i class="bi bi-bank" aria-hidden="true"></i> Saldo Wszystkich Kont</span>
                     <a href="{% url 'account_list' %}" class="small text-decoration-none fw-semibold text-info">Konta &raquo;</a>
                 </div>
                 <div class="h3 fw-bold text-info mb-1">{{ total_wealth|floatformat:2 }} <span class="fs-6 text-muted">zł</span></div>
@@ -173,7 +173,7 @@
     <div class="card border-0 rounded-4 shadow-sm mb-4 bg-body">
         <div class="card-header bg-transparent border-0 pt-3 pb-2 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2">
-                <span class="fs-5">🟢</span>
+                <span class="fs-5"><span class="dot dot-ok" aria-hidden="true"></span></span>
                 <h3 class="h5 fw-bold mb-0">Planowane Pensje & Przychody na {{ month_name }}</h3>
                 <span class="badge bg-success-subtle text-success rounded-pill fw-semibold">{{ planned_incomes.count }} pozycji</span>
             </div>
@@ -262,7 +262,7 @@
                                 <th colspan="2" class="ps-3 ps-md-4 py-3 fw-bold">RAZEM PLANOWANE PRZYCHODY:</th>
                                 <th class="text-end py-3 fw-bold text-success fs-5">+{{ total_planned_income|floatformat:2 }} zł</th>
                                 <th colspan="3" class="pe-3 pe-md-4 text-end py-3 text-muted small">
-                                    Wpłynęło: <strong class="text-body">{{ received_planned_income|floatformat:2 }} zł</strong> | Oczekuje: <strong class="text-body">{{ total_planned_income|floatformat:2 }} zł</strong>
+                                    Wpłynęło: <strong class="text-body">{{ received_planned_income|floatformat:2 }} zł</strong> | Oczekuje: <strong class="text-body">{{ pending_planned_income|floatformat:2 }} zł</strong>
                                 </th>
                             </tr>
                         </tfoot>
@@ -270,7 +270,7 @@
                 </div>
             {% else %}
                 <div class="text-center py-4 px-3">
-                    <div class="text-muted fs-3 mb-2">💸</div>
+                    <div class="text-muted fs-3 mb-2"><i class="bi bi-cash" aria-hidden="true"></i></div>
                     <h5 class="fw-bold mb-1">Brak zaplanowanych pensji na {{ month_name }}</h5>
                     <p class="text-muted small mb-3">Wpisz pensję Jakuba, Partnerki lub inne wpływy, aby zaplanować budżet domowy.</p>
                     <button type="button" class="btn btn-success btn-sm rounded-pill px-4 fw-semibold" data-bs-toggle="modal" data-bs-target="#addIncomeModal">
@@ -293,7 +293,7 @@
 
             <div class="card-header bg-transparent border-0 pt-3 pb-2 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fs-5">🔴</span>
+                    <span class="fs-5"><span class="dot dot-bad" aria-hidden="true"></span></span>
                     <div>
                         <h3 class="h5 fw-bold mb-0">Plan Wydatków na Kategorie ({{ month_name }} {{ current_year }})</h3>
                         <span class="text-muted small">Wpisz kwoty limitów na poszczególne kategorie (Kredyty, Jedzenie, Chemia itp.)</span>
@@ -358,7 +358,7 @@
                                             <div class="progress flex-grow-1" style="height: 8px;">
                                                 <div class="progress-bar {% if item.is_exceeded %}bg-danger{% elif item.percentage > 85 %}bg-warning{% else %}bg-success{% endif %}" 
                                                      role="progressbar" 
-                                                     style="width: {{ item.percentage }}%;"></div>
+                                                     style="width: {{ item.percentage|stringformat:".2f" }}%;"></div>
                                             </div>
                                             <span class="small fw-semibold text-muted" style="min-width: 40px; font-size: 0.75rem;">{{ item.percentage|floatformat:0 }}%</span>
                                         </div>
@@ -372,7 +372,7 @@
                             {% if uncategorized_spent > 0 %}
                                 <tr class="table-warning">
                                     <td class="ps-3 ps-md-4">
-                                        <span class="fw-semibold">🏷️ Bez kategorii</span>
+                                        <span class="fw-semibold"><i class="bi bi-tag" aria-hidden="true"></i> Bez kategorii</span>
                                         <a href="{% url 'transaction_list' %}?type=expense&year={{ current_year }}&month={{ current_month }}" class="small ms-1">przypisz →</a>
                                     </td>
                                     <td class="text-muted small">—</td>
@@ -425,7 +425,7 @@
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100">
                 <div class="card-header bg-transparent border-0 pt-3 pb-2 px-3 px-md-4 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">🎯</span>
+                        <span class="fs-5"><i class="bi bi-bullseye" aria-hidden="true"></i></span>
                         <div>
                             <h4 class="h6 fw-bold mb-0">Planowane Zakupy & Cele</h4>
                             <span class="text-muted small">Sofa, telewizor, buty, elektronika...</span>
@@ -491,7 +491,7 @@
             <div class="card border-0 rounded-4 shadow-sm bg-body h-100">
                 <div class="card-header bg-transparent border-0 pt-3 pb-2 px-3 px-md-4 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="fs-5">💳</span>
+                        <span class="fs-5"><i class="bi bi-credit-card" aria-hidden="true"></i></span>
                         <div>
                             <h4 class="h6 fw-bold mb-0">Ostatnie Transakcje ({{ month_name }})</h4>
                             <span class="text-muted small">Rzeczywiste wydatki i wpływy</span>

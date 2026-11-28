@@ -113,7 +113,7 @@
     <!-- PASEK AKCJI (GÓRA) -->
     <div class="cv-action-toolbar d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center bg-body px-4 py-3 rounded-4 shadow-sm border mb-4 gap-3">
         <div class="d-flex align-items-center gap-2">
-            <span class="fs-4">📄</span>
+            <span class="fs-4"><i class="bi bi-file-earmark" aria-hidden="true"></i></span>
             <div>
                 <h5 class="mb-0 fw-bold text-body">Curriculum Vitae</h5>
                 <span class="small text-muted">Twoja cyfrowa wizytówka z edycją na żywo</span>
@@ -132,13 +132,13 @@
                     <i class="bi bi-plus-lg"></i> Dodaj sekcję
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end rounded-3 shadow border">
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addExperienceModal">💼 Doświadczenie zawodowe</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addProjectModal">🚀 Projekt / Realizacja</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addEducationModal">🎓 Edukacja</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addSkillModal">⚡ Umiejętność</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addLanguageModal">🌍 Język obcy</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addCertificateModal">🏆 Certyfikat / Kurs</a></li>
-                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addHobbyModal">🎯 Hobby / Zainteresowania</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addExperienceModal"><i class="bi bi-briefcase" aria-hidden="true"></i> Doświadczenie zawodowe</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addProjectModal"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Projekt / Realizacja</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addEducationModal"><i class="bi bi-mortarboard" aria-hidden="true"></i> Edukacja</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addSkillModal"><i class="bi bi-lightning" aria-hidden="true"></i> Umiejętność</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addLanguageModal"><i class="bi bi-globe" aria-hidden="true"></i> Język obcy</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addCertificateModal"><i class="bi bi-trophy" aria-hidden="true"></i> Certyfikat / Kurs</a></li>
+                    <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#addHobbyModal"><i class="bi bi-bullseye" aria-hidden="true"></i> Hobby / Zainteresowania</a></li>
                 </ul>
             </div>
 
@@ -342,7 +342,7 @@
                 <div class="mb-5">
                     <div class="d-flex align-items-center justify-content-between mb-4">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">💼</span>
+                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-briefcase" aria-hidden="true"></i></span>
                             <h4 class="fw-bold text-body mb-0">Doświadczenie Zawodowe</h4>
                         </div>
                         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addExperienceModal">
@@ -369,12 +369,12 @@
                                         <!-- Przyciski edycji/usuwania -->
                                         <div class="no-print d-flex gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditExperienceModal({{ exp.pk }}, '{{ exp.job_title|escapejs }}', '{{ exp.company|escapejs }}', '{{ exp.location|escapejs }}', '{{ exp.start_date|date:'Y-m-d'|default:'' }}', '{{ exp.end_date|date:'Y-m-d'|default:'' }}', {{ exp.is_current|yesno:'true,false' }}, '{{ exp.description|escapejs }}')" title="Edytuj">
-                                                ✏️
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
                                             </button>
                                             <form method="POST" action="{% url 'cv_experience_delete' exp.pk %}" class="d-inline" onsubmit="return confirm('Czy na pewno usunąć stanowisko {{ exp.job_title }} w {{ exp.company }}?')">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    🗑️
+                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
                                                 </button>
                                             </form>
                                         </div>
@@ -394,7 +394,7 @@
                 <div class="mb-5">
                     <div class="d-flex align-items-center justify-content-between mb-4">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">🚀</span>
+                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i></span>
                             <h4 class="fw-bold text-body mb-0">Wybrane Projekty</h4>
                         </div>
                         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addProjectModal">
@@ -422,12 +422,12 @@
                                         </div>
                                         <div class="no-print d-flex gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditProjectModal({{ p.pk }}, '{{ p.title|escapejs }}', '{{ p.role|escapejs }}', '{{ p.technologies|escapejs }}', '{{ p.url|escapejs }}', '{{ p.description|escapejs }}')" title="Edytuj">
-                                                ✏️
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
                                             </button>
                                             <form method="POST" action="{% url 'cv_project_delete' p.pk %}" class="d-inline" onsubmit="return confirm('Usunąć projekt {{ p.title }}?')">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    🗑️
+                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
                                                 </button>
                                             </form>
                                         </div>
@@ -460,7 +460,7 @@
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-4">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6">🎓</span>
+                            <span class="p-2 bg-primary bg-opacity-10 text-primary rounded-3 fs-6"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
                             <h4 class="fw-bold text-body mb-0">Edukacja & Kształcenie</h4>
                         </div>
                         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 no-print" data-bs-toggle="modal" data-bs-target="#addEducationModal">
@@ -483,12 +483,12 @@
                                         </span>
                                         <div class="no-print d-flex gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-secondary border-0 p-1" onclick="openEditEducationModal({{ edu.pk }}, '{{ edu.school|escapejs }}', '{{ edu.degree|escapejs }}', '{{ edu.field_of_study|escapejs }}', '{{ edu.years|escapejs }}', '{{ edu.description|escapejs }}')" title="Edytuj">
-                                                ✏️
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
                                             </button>
                                             <form method="POST" action="{% url 'cv_education_delete' edu.pk %}" class="d-inline" onsubmit="return confirm('Czy na pewno usunąć wpis edukacji?')">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger border-0 p-1" title="Usuń">
-                                                    🗑️
+                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
                                                 </button>
                                             </form>
                                         </div>
@@ -520,7 +520,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">✏️ Edytuj Profil CV</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil" aria-hidden="true"></i> Edytuj Profil CV</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="{% url 'cv_profile_update' %}" enctype="multipart/form-data">
@@ -581,7 +581,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="expModalTitle">💼 Doświadczenie zawodowe</h5>
+                <h5 class="modal-title fw-bold" id="expModalTitle"><i class="bi bi-briefcase" aria-hidden="true"></i> Doświadczenie zawodowe</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" id="expForm" action="{% url 'cv_experience_add' %}">
@@ -628,7 +628,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="eduModalTitle">🎓 Edukacja</h5>
+                <h5 class="modal-title fw-bold" id="eduModalTitle"><i class="bi bi-mortarboard" aria-hidden="true"></i> Edukacja</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" id="eduForm" action="{% url 'cv_education_add' %}">
@@ -669,7 +669,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">⚡ Dodaj Umiejętność</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-lightning" aria-hidden="true"></i> Dodaj Umiejętność</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="{% url 'cv_skill_add' %}">
@@ -743,7 +743,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">🏆 Dodaj Certyfikat / Kurs</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-trophy" aria-hidden="true"></i> Dodaj Certyfikat / Kurs</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="{% url 'cv_certificate_add' %}">
@@ -776,7 +776,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold" id="projectModalTitle">🚀 Projekt / Realizacja</h5>
+                <h5 class="modal-title fw-bold" id="projectModalTitle"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Projekt / Realizacja</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" id="projectForm" action="{% url 'cv_project_add' %}">
@@ -817,7 +817,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-body border rounded-4 shadow">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">🎯 Dodaj Hobby / Zainteresowanie</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-bullseye" aria-hidden="true"></i> Dodaj Hobby / Zainteresowanie</h5>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="{% url 'cv_hobby_add' %}">

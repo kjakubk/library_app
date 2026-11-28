@@ -12,9 +12,9 @@
         <div class="card-header bg-body border-bottom px-4 py-3">
             <h4 class="mb-0 fw-bold text-body d-flex align-items-center gap-2">
                 {% if is_edit %}
-                    ✏️ Edytuj grę: <span class="text-primary">{{ item.title }}</span>
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj grę: <span class="text-primary">{{ item.title }}</span>
                 {% else %}
-                    🎮 Dodaj nową grę wideo
+                    <i class="bi bi-controller" aria-hidden="true"></i> Dodaj nową grę wideo
                 {% endif %}
             </h4>
         </div>
@@ -53,7 +53,7 @@
                 <!-- Sekcja Zdjęć -->
                 <div class="col-12 mt-2">
                     <hr class="border-secondary border-opacity-25">
-                    <h6 class="fw-bold text-body mb-3">📸 Zdjęcia gry</h6>
+                    <h6 class="fw-bold text-body mb-3"><i class="bi bi-camera" aria-hidden="true"></i> Zdjęcia gry</h6>
                 </div>
 
                 <div class="col-md-4">
@@ -89,7 +89,7 @@
                     <div>
                         {% if is_edit %}
                             <button type="button" class="btn btn-outline-danger rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                                🗑️ Usuń grę
+                                <i class="bi bi-trash3" aria-hidden="true"></i> Usuń grę
                             </button>
                         {% endif %}
                     </div>

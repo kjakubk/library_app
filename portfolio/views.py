@@ -19,143 +19,102 @@ from .forms import PhotoForm, PhotoEditForm, AlbumForm, LoginForm, UserAdminCrea
 
 from library.models import Book, Porcelain, VinylRecord, VideoGame, BoardGame, ConsoleHardware, Antique, DigitalGame
 
+def _parse_price(value):
+    """Zamienia cenę zapisaną tekstem (np. '40 - 60 zł', '15,50') na Decimal — bierze pierwszą liczbę."""
+    import re
+    from decimal import Decimal, InvalidOperation
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return value
+    m = re.search(r'\d+(?:[.,]\d+)?', value.replace(' ', ''))
+    if not m:
+        return None
+    try:
+        return Decimal(m.group(0).replace(',', '.'))
+    except InvalidOperation:
+        return None
+
+
 def home_view(request):
-    """Strona główna witryny / powitanie (wymaga zalogowania przez middleware)."""
-    profile = CVProfile.objects.first()
-    
-    book_count = Book.objects.count()
-    porcelain_count = Porcelain.objects.count()
-    vinyl_count = VinylRecord.objects.count()
-    video_game_count = VideoGame.objects.count()
-    digital_games_count = DigitalGame.objects.count()
-    board_game_count = BoardGame.objects.count()
-    console_count = ConsoleHardware.objects.count()
-    antique_count = Antique.objects.count()
-    
-    total_items = (
-        book_count + porcelain_count + vinyl_count + video_game_count +
-        digital_games_count + board_game_count + console_count + antique_count
-    )
+    """Strona główna „Mój gabinet”: kafle kolekcji, wartość zbiorów i ostatnio dodane pozycje."""
+    from decimal import Decimal
+    from django.db.models import Sum
+    from django.urls import reverse
+    from django.utils import timezone
+    from library.collections_meta import COLLECTIONS, first_image
+    from library.templatetags.collection_tags import catalog_no, thumb
 
-    # Zbieranie ostatnio dodanych elementów ze wszystkich kolekcji
-    recent_items = []
+    month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    tiles, recent_items = [], []
+    total_items = added_this_month = 0
+    total_value = Decimal('0')
+    with_photo = 0
 
-    for b in Book.objects.order_by('-date_added')[:5]:
-        recent_items.append({
-            'title': b.title or 'Bez tytułu',
-            'subtitle': b.authors or 'Nieznany autor',
-            'category': 'Książki',
-            'category_icon': '📖',
-            'category_url': 'book_list',
-            'badge_class': 'bg-primary',
-            'image_url': b.image.url if b.image else None,
-            'date': b.date_added,
+    for c in COLLECTIONS:
+        model = c['model']
+        date_field = c['date_field']
+        qs = model.objects.all()
+        count = qs.count()
+        total_items += count
+        added_this_month += qs.filter(**{f'{date_field}__gte': month_start}).count()
+
+        # Wartość kolekcji (pola price: liczbowe lub tekstowe jak w porcelanie)
+        value = None
+        if hasattr(model, 'price'):
+            field = model._meta.get_field('price')
+            if field.get_internal_type() == 'DecimalField':
+                value = qs.aggregate(s=Sum('price'))['s'] or Decimal('0')
+            else:
+                value = sum((_parse_price(p) or Decimal('0')) for p in qs.values_list('price', flat=True))
+            total_value += value
+
+        # Pokrycie zdjęciami
+        photo_q = None
+        from django.db.models import Q
+        for f in c['images']:
+            cond = Q(**{f'{f}__isnull': False}) & ~Q(**{f: ''})
+            photo_q = cond if photo_q is None else (photo_q | cond)
+        if photo_q is not None:
+            with_photo += qs.filter(photo_q).count()
+
+        latest = list(qs.order_by(f'-{date_field}')[:6])
+        cover = None
+        for obj in latest:
+            img = first_image(obj, c['images'])
+            if img:
+                cover = thumb(img, 640)
+                break
+
+        tiles.append({
+            'key': c['key'], 'name': c['name'], 'icon': c['icon'], 'count': count,
+            'url': reverse(c['list_url']), 'add_url': reverse(c['add_url']),
+            'cover': cover, 'value': value,
         })
 
-    for p in Porcelain.objects.order_by('-created_at')[:5]:
-        img = p.image_1.url if p.image_1 else (p.signature_image.url if p.signature_image else None)
-        recent_items.append({
-            'title': p.name,
-            'subtitle': p.signature or p.style or 'Porcelana',
-            'category': 'Porcelana',
-            'category_icon': '☕',
-            'category_url': 'porcelain_list',
-            'badge_class': 'bg-info',
-            'image_url': img,
-            'date': p.created_at,
-        })
+        for obj in latest:
+            img = first_image(obj, c['images'])
+            name, _ = c['detail_url']
+            recent_items.append({
+                'key': c['key'], 'collection': c['name'], 'icon': c['icon'],
+                'title': c['title'](obj), 'subtitle': c['meta'](obj),
+                'catalog_no': catalog_no(obj.pk, c['prefix']),
+                'url': reverse(name, args=[obj.pk]),
+                'image_url': thumb(img, 160) if img else None,
+                'date': getattr(obj, date_field),
+            })
 
-    for v in VinylRecord.objects.order_by('-created_at')[:5]:
-        img = v.front_cover.url if v.front_cover else (v.back_cover.url if v.back_cover else None)
-        recent_items.append({
-            'title': v.title,
-            'subtitle': v.artist,
-            'category': 'Płyty winylowe',
-            'category_icon': '🎵',
-            'category_url': 'vinyl_list',
-            'badge_class': 'bg-success',
-            'image_url': img,
-            'date': v.created_at,
-        })
-
-    for vg in VideoGame.objects.order_by('-created_at')[:5]:
-        recent_items.append({
-            'title': vg.title,
-            'subtitle': vg.platform or 'Gra wideo',
-            'category': 'Gry wideo',
-            'category_icon': '🎮',
-            'category_url': 'video_game_list',
-            'badge_class': 'bg-warning text-dark',
-            'image_url': vg.cover_image.url if vg.cover_image else None,
-            'date': vg.created_at,
-        })
-
-    for dg in DigitalGame.objects.order_by('-created_at')[:5]:
-        img = dg.cover_image.url if dg.cover_image else None
-        recent_items.append({
-            'title': dg.title,
-            'subtitle': dg.platform or 'Gra cyfrowa',
-            'category': 'Gry cyfrowe',
-            'category_icon': '☁️',
-            'category_url': 'digital_game_list',
-            'badge_class': 'bg-primary',
-            'image_url': img,
-            'date': dg.created_at,
-        })
-
-    for bg in BoardGame.objects.order_by('-created_at')[:5]:
-        img = bg.box_image.url if bg.box_image else (bg.board_image.url if bg.board_image else None)
-        recent_items.append({
-            'title': bg.title,
-            'subtitle': bg.publisher or bg.category or 'Gra planszowa',
-            'category': 'Gry planszowe',
-            'category_icon': '🎲',
-            'category_url': 'board_game_list',
-            'badge_class': 'bg-danger',
-            'image_url': img,
-            'date': bg.created_at,
-        })
-
-    for c in ConsoleHardware.objects.order_by('-created_at')[:5]:
-        recent_items.append({
-            'title': c.name,
-            'subtitle': c.manufacturer or c.category or 'Sprzęt',
-            'category': 'Konsole',
-            'category_icon': '🕹️',
-            'category_url': 'console_list',
-            'badge_class': 'bg-secondary',
-            'image_url': c.image.url if c.image else None,
-            'date': c.created_at,
-        })
-
-    for a in Antique.objects.order_by('-created_at')[:5]:
-        recent_items.append({
-            'title': a.name,
-            'subtitle': a.material or a.style or 'Antyk',
-            'category': 'Inne Antyki',
-            'category_icon': '🕰️',
-            'category_url': 'antique_list',
-            'badge_class': 'bg-secondary',
-            'image_url': a.image.url if a.image else None,
-            'date': a.created_at,
-        })
-
-    # Sortowanie po dacie malejąco i wybór 8 najnowszych
-    recent_items.sort(key=lambda x: x['date'] if x['date'] else datetime.min, reverse=True)
-    recent_items = recent_items[:8]
+    recent_items.sort(key=lambda x: x['date'] or timezone.now(), reverse=True)
 
     context = {
-        'profile': profile,
+        'profile': CVProfile.objects.first(),
+        'tiles': tiles,
+        'recent_items': recent_items[:10],
         'total_items': total_items,
-        'recent_items': recent_items,
-        'book_count': book_count,
-        'porcelain_count': porcelain_count,
-        'vinyl_count': vinyl_count,
-        'video_game_count': video_game_count,
-        'digital_games_count': digital_games_count,
-        'board_game_count': board_game_count,
-        'console_count': console_count,
-        'antique_count': antique_count,
+        'total_value': total_value,
+        'added_this_month': added_this_month,
+        'photo_pct': round(with_photo * 100 / total_items) if total_items else 0,
+        'collections_count': sum(1 for t in tiles if t['count']),
     }
     return render(request, 'portfolio/home.html', context)
 

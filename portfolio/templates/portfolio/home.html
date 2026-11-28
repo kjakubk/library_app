@@ -1,341 +1,101 @@
 {% extends 'library/base.html' %}
-{% load static %}
+{% load humanize_pl %}
 
-{% block title %}Kolekcjoner - Strona Główna{% endblock %}
+{% block title %}Mój gabinet — kolekcje{% endblock %}
 
 {% block content %}
-<style>
-    .home-hero-card {
-        background: radial-gradient(circle at 10% 20%, rgba(var(--bs-primary-rgb), 0.08) 0%, transparent 60%),
-                    radial-gradient(circle at 90% 80%, rgba(var(--bs-info-rgb), 0.06) 0%, transparent 50%),
-                    var(--bs-body-bg);
-        border: 1px solid var(--bs-border-color);
-        border-radius: 1.5rem;
-    }
-    
-    .collection-tile {
-        text-decoration: none;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        padding: 1.25rem 1rem;
-        border-radius: 1.25rem;
-        background-color: var(--bs-body-bg);
-        border: 1px solid var(--bs-border-color);
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-        transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
-        height: 100%;
-        color: var(--bs-body-color);
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .collection-tile:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-        border-color: var(--bs-primary);
-        color: var(--bs-body-color);
-    }
-    
-    .collection-tile .tile-icon {
-        width: 52px;
-        height: 52px;
-        border-radius: 1rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        margin-bottom: 0.85rem;
-        transition: transform 0.25s ease;
-    }
-    
-    .collection-tile:hover .tile-icon {
-        transform: scale(1.12);
-    }
+<section class="mb-4">
+    <div class="eyebrow">{% now "l, j E Y" %}</div>
+    <h1 class="hero-title">Dzień dobry{% if user.first_name %}, {{ user.first_name }}{% elif user.username %}, {{ user.username }}{% endif %}.</h1>
+    <p class="hero-sub mb-4">Twój gabinet kolekcjonera: {{ total_items }} pozycji w {{ collections_count }} kolekcjach.{% if added_this_month %} W tym miesiącu dodano {{ added_this_month }}.{% endif %}</p>
 
-    .recent-scroll-container {
-        display: flex;
-        gap: 1rem;
-        overflow-x: auto;
-        padding-bottom: 0.75rem;
-        scroll-snap-type: x mandatory;
-        -webkit-overflow-scrolling: touch;
-    }
-    
-    .recent-scroll-container::-webkit-scrollbar {
-        height: 5px;
-    }
-    .recent-scroll-container::-webkit-scrollbar-thumb {
-        background-color: var(--tree-line, #d1d5db);
-        border-radius: 10px;
-    }
-
-    .recent-item-card {
-        flex: 0 0 240px;
-        scroll-snap-align: start;
-        text-decoration: none;
-        color: var(--bs-body-color);
-        background-color: var(--bs-body-bg);
-        border: 1px solid var(--bs-border-color);
-        border-radius: 1rem;
-        overflow: hidden;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .recent-item-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 6px 16px rgba(0,0,0,0.08);
-        color: var(--bs-body-color);
-        border-color: var(--bs-primary);
-    }
-
-    .recent-thumb {
-        width: 100%;
-        height: 140px;
-        object-fit: cover;
-        background-color: var(--bs-tertiary-bg);
-    }
-
-    .recent-placeholder {
-        width: 100%;
-        height: 140px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        background-color: var(--bs-tertiary-bg);
-        font-size: 2.2rem;
-    }
-</style>
-
-<!-- =========================================
-     SEKCJA 1: HERO & WITAJ
-     ========================================= -->
-<div class="home-hero-card shadow-sm p-4 p-md-5 mb-4 text-center text-md-start">
-    <div class="row align-items-center g-4">
-        <div class="col-12 col-md-8">
-            <div class="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill bg-primary bg-opacity-10 text-primary small fw-semibold mb-3">
-                <i class="bi bi-collection"></i> Panel Główny
-                <span class="badge bg-primary rounded-pill px-2 ms-1">{{ total_items }} szt.</span>
-            </div>
-            <h1 class="display-6 fw-bold mb-3 text-body">
-                Witaj w Twoim systemie kolekcji!
-            </h1>
-            <p class="text-muted lead fs-6 mb-4" style="max-width: 680px;">
-                Centrum zarządzania domowymi zbiorami. Przeglądaj, kataloguj i rozwijaj swoje unikatowe zbiory: od rzadkich wydań książek i płyt winylowych, przez porcelanę i antyki, aż po gry i sprzęt retro.
-            </p>
-            <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-md-start">
-                <a href="{% url 'book_list' %}" class="btn btn-primary px-4 py-2 rounded-pill shadow-sm fw-semibold d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-journal-bookmark-fill"></i> Biblioteka
-                </a>
-                <a href="{% url 'cv_view' %}" class="btn btn-outline-primary px-4 py-2 rounded-pill shadow-sm fw-semibold d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-person-fill"></i> Moje CV
-                </a>
-                <a href="{% url 'portfolio_gallery' %}" class="btn btn-outline-secondary px-4 py-2 rounded-pill fw-semibold d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-camera-fill"></i> Galeria Foto
-                </a>
-            </div>
+    <div class="stat-strip">
+        <div>
+            <div class="stat-label">Wszystkie pozycje</div>
+            <div class="stat-value">{{ total_items }}</div>
         </div>
-        <div class="col-12 col-md-4 text-center d-none d-md-block">
-            <div class="p-4 bg-body rounded-4 border shadow-sm d-inline-flex flex-column align-items-center justify-content-center" style="width: 190px; height: 190px;">
-                <span class="display-4 fw-bold text-primary mb-0">{{ total_items }}</span>
-                <span class="small fw-semibold text-muted text-uppercase" style="letter-spacing: 0.5px;">Wszystkich pozycji</span>
-                <div class="mt-2 d-flex gap-1 text-muted small opacity-75">
-                    <span>📖</span><span>☕</span><span>🎵</span><span>🎮</span><span>🕹️</span>
-                </div>
-            </div>
+        <div>
+            <div class="stat-label">Szacowana wartość</div>
+            <div class="stat-value">{{ total_value|zl }}</div>
+        </div>
+        <div>
+            <div class="stat-label">Dodane w tym miesiącu</div>
+            <div class="stat-value">{{ added_this_month }}</div>
+        </div>
+        <div>
+            <div class="stat-label">Ze zdjęciem</div>
+            <div class="stat-value">{{ photo_pct }}%</div>
         </div>
     </div>
-</div>
+</section>
 
-<!-- =========================================
-     SEKCJA 2: PROFIL ZAWODOWY / CV (Opcjonalnie)
-     ========================================= -->
-{% if profile %}
-<div class="card bg-body shadow-sm border rounded-4 overflow-hidden mb-4 p-3 p-md-4">
-    <div class="row align-items-center g-3">
-        <div class="col-auto">
-            {% if profile.avatar %}
-                <img src="{{ profile.avatar.url }}" alt="{{ profile.full_name }}" class="rounded-circle shadow-sm border object-fit-cover" style="width: 64px; height: 64px;">
-            {% else %}
-                <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center shadow-sm border" style="width: 64px; height: 64px;">
-                    <i class="bi bi-person-fill fs-2"></i>
-                </div>
-            {% endif %}
+<div class="row g-4">
+    <div class="col-12 col-xl-8">
+        <div class="d-flex align-items-baseline justify-content-between mb-2">
+            <h2 class="h4 mb-0">Kolekcje</h2>
+            <span class="small text-muted">kliknij, aby otworzyć</span>
         </div>
-        <div class="col">
-            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                <h5 class="mb-0 fw-bold text-body">{{ profile.full_name }}</h5>
-                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 small px-2.5 py-1 rounded-pill">{{ profile.title }}</span>
-            </div>
-            <p class="text-muted small mb-0 text-truncate" style="max-width: 640px;">
-                {{ profile.summary|default:"Profesjonalny profil zawodowy, doświadczenie i edukacja." }}
-            </p>
-        </div>
-        <div class="col-12 col-md-auto d-flex gap-2">
-            <a href="{% url 'cv_view' %}" class="btn btn-primary btn-sm rounded-pill px-4 py-2 fw-semibold shadow-sm w-100 w-md-auto d-flex align-items-center justify-content-center gap-2">
-                <i class="bi bi-pencil-square"></i> Otwórz CV
-            </a>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- =========================================
-     SEKCJA 3: OSTATNIO DODANE POZYCJE
-     ========================================= -->
-{% if recent_items %}
-<div class="mb-4">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <div class="d-flex align-items-center gap-2">
-            <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                <i class="bi bi-clock-history fs-5"></i>
-            </div>
-            <h5 class="fw-bold mb-0 text-body">Ostatnio dodane do zbiorów</h5>
-        </div>
-        <span class="small text-muted d-none d-sm-inline">Najnowsze wpisy w bazie</span>
-    </div>
-
-    <div class="recent-scroll-container">
-        {% for item in recent_items %}
-            <a href="{% url item.category_url %}" class="recent-item-card shadow-sm">
-                {% if item.image_url %}
-                    <img src="{{ item.image_url }}" alt="{{ item.title }}" class="recent-thumb" loading="lazy">
-                {% else %}
-                    <div class="recent-placeholder">
-                        <span>{{ item.category_icon }}</span>
-                    </div>
-                {% endif %}
-                <div class="p-3 d-flex flex-column flex-grow-1">
-                    <div class="d-flex align-items-center justify-content-between mb-1.5">
-                        <span class="badge {{ item.badge_class }} bg-opacity-10 text-body border small rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">
-                            {{ item.category_icon }} {{ item.category }}
-                        </span>
-                        {% if item.date %}
-                            <span class="text-muted small" style="font-size: 0.68rem;">{{ item.date|date:"d.m.Y" }}</span>
+        <div class="coll-grid">
+            {% for t in tiles %}
+                <a href="{{ t.url }}" class="coll-tile acc-{{ t.key }}">
+                    <div class="coll-tile-media">
+                        {% if t.cover %}
+                            <img src="{{ t.cover }}" alt="" loading="lazy">
+                        {% else %}
+                            <span class="coll-icon"><i class="bi {{ t.icon }}"></i></span>
                         {% endif %}
                     </div>
-                    <div class="fw-bold text-body text-truncate small mb-0.5" title="{{ item.title }}">{{ item.title }}</div>
-                    <div class="text-muted small text-truncate" style="font-size: 0.76rem;" title="{{ item.subtitle }}">{{ item.subtitle }}</div>
-                </div>
-            </a>
-        {% endfor %}
+                    <div class="coll-tile-body">
+                        <div>
+                            <div class="coll-tile-name">{{ t.name }}</div>
+                            <div class="coll-tile-meta">{% if t.value %}≈ {{ t.value|zl }}{% elif t.count %}bez wycen{% else %}pusta — dodaj pierwszą pozycję{% endif %}</div>
+                        </div>
+                        <div class="coll-tile-count">{{ t.count }}</div>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
     </div>
-</div>
-{% endif %}
 
-<!-- =========================================
-     SEKCJA 4: INTERAKTYWNE KAFELKI KOLEKCJI
-     ========================================= -->
-<div class="mb-4">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <div class="d-flex align-items-center gap-2">
-            <div class="bg-warning bg-opacity-10 text-warning rounded-3 p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                <i class="bi bi-grid-fill fs-5"></i>
+    <div class="col-12 col-xl-4">
+        <div class="panel mb-4">
+            <div class="panel-head">
+                <h2 class="panel-title">Ostatnio dodane</h2>
+                <i class="bi bi-clock-history text-muted"></i>
             </div>
-            <h5 class="fw-bold mb-0 text-body">Przeglądaj kolekcje</h5>
-        </div>
-        <span class="small text-muted">8 kategorii</span>
-    </div>
-
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 text-center">
-        <!-- 1. Książki -->
-        <div class="col">
-            <a href="{% url 'book_list' %}" class="collection-tile">
-                <div class="tile-icon bg-primary bg-opacity-10 text-primary">
-                    <i class="bi bi-book"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ book_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Książki</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Katalog & okładki</div>
-            </a>
-        </div>
-
-        <!-- 2. Porcelana -->
-        <div class="col">
-            <a href="{% url 'porcelain_list' %}" class="collection-tile">
-                <div class="tile-icon bg-info bg-opacity-10 text-info">
-                    <i class="bi bi-cup-hot"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ porcelain_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Porcelana</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Sygnatury & stan</div>
-            </a>
+            {% for item in recent_items %}
+                <a href="{{ item.url }}" class="timeline-item acc-{{ item.key }}">
+                    {% if item.image_url %}
+                        <img src="{{ item.image_url }}" alt="" class="timeline-thumb" loading="lazy">
+                    {% else %}
+                        <span class="timeline-thumb"><i class="bi {{ item.icon }}"></i></span>
+                    {% endif %}
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="timeline-title d-block text-truncate">{{ item.title }}</span>
+                        <span class="timeline-meta d-block text-truncate">{% if item.subtitle %}{{ item.subtitle }} · {% endif %}{{ item.date|timesince }} temu</span>
+                    </span>
+                    <span class="tag-accent d-none d-sm-inline-flex">{{ item.catalog_no }}</span>
+                </a>
+            {% empty %}
+                <div class="empty-state m-3"><i class="bi bi-inbox"></i><h5>Jeszcze pusto</h5>Dodaj pierwszą pozycję przyciskiem „Dodaj”.</div>
+            {% endfor %}
         </div>
 
-        <!-- 3. Płyty Winylowe -->
-        <div class="col">
-            <a href="{% url 'vinyl_list' %}" class="collection-tile">
-                <div class="tile-icon bg-success bg-opacity-10 text-success">
-                    <i class="bi bi-vinyl"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ vinyl_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Płyty Winylowe</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Wydania & gatunki</div>
-            </a>
-        </div>
-
-        <!-- 4. Gry Wideo -->
-        <div class="col">
-            <a href="{% url 'video_game_list' %}" class="collection-tile">
-                <div class="tile-icon bg-warning bg-opacity-10 text-warning">
-                    <i class="bi bi-controller"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ video_game_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Gry Wideo</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Pudełkowe & nośniki</div>
-            </a>
-        </div>
-
-        <!-- 5. Gry Cyfrowe -->
-        <div class="col">
-            <a href="{% url 'digital_game_list' %}" class="collection-tile">
-                <div class="tile-icon bg-primary bg-opacity-10 text-primary">
-                    <i class="bi bi-cloud-arrow-down"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ digital_games_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Gry Cyfrowe</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Steam, Epic & inne</div>
-            </a>
-        </div>
-
-        <!-- 6. Gry Planszowe -->
-        <div class="col">
-            <a href="{% url 'board_game_list' %}" class="collection-tile">
-                <div class="tile-icon bg-danger bg-opacity-10 text-danger">
-                    <i class="bi bi-dice-5"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ board_game_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Gry Planszowe</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Plansze & karcianki</div>
-            </a>
-        </div>
-
-        <!-- 7. Konsole i Akcesoria -->
-        <div class="col">
-            <a href="{% url 'console_list' %}" class="collection-tile">
-                <div class="tile-icon bg-secondary bg-opacity-10 text-secondary">
-                    <i class="bi bi-joystick"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ console_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Konsole & Sprzęt</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Sprzęt & Akcesoria</div>
-            </a>
-        </div>
-
-        <!-- 8. Inne Antyki (poprawiony styl w dark mode) -->
-        <div class="col">
-            <a href="{% url 'antique_list' %}" class="collection-tile">
-                <div class="tile-icon bg-warning bg-opacity-10 text-body">
-                    <i class="bi bi-lamp"></i>
-                </div>
-                <h4 class="fw-bold mb-0 text-body">{{ antique_count }}</h4>
-                <div class="small fw-semibold text-body mb-1">Inne Antyki</div>
-                <div class="small text-muted mt-auto" style="font-size: 0.72rem;">Zabytki & ozdoby</div>
-            </a>
+        <div class="panel">
+            <div class="panel-head"><h2 class="panel-title">Na skróty</h2></div>
+            <div class="acc-budget">
+                <a href="{% url 'budget_dashboard' %}" class="quick-link"><i class="bi bi-pie-chart"></i> Budżet bieżącego miesiąca <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+                <a href="{% url 'transaction_create' %}" class="quick-link"><i class="bi bi-receipt"></i> Dodaj transakcję <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            </div>
+            <div class="acc-book">
+                <a href="{% url 'book_create' %}" class="quick-link"><i class="bi bi-upc-scan"></i> Dodaj książkę po ISBN <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            </div>
+            <div class="acc-gallery">
+                <a href="{% url 'portfolio_gallery' %}" class="quick-link"><i class="bi bi-images"></i> Galeria zdjęć <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            </div>
+            {% if user.is_superuser or user.is_staff %}
+                <a href="{% url 'download_backup_zip' %}" class="quick-link"><i class="bi bi-download"></i> Pobierz kopię zapasową <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            {% endif %}
         </div>
     </div>
 </div>

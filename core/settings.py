@@ -89,6 +89,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'library.context_processors.navigation',
             ],
         },
     },
@@ -173,6 +174,8 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# Własne pliki statyczne aplikacji (styl, czcionki, Bootstrap lokalnie — bez zależności od CDN)
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Django 5.1+ nie obsługuje już STATICFILES_STORAGE — konfiguracja przez STORAGES
 STORAGES = {
@@ -215,3 +218,6 @@ if not DEBUG:
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 100000
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50 MB
+
+# Typ klucza głównego dla modeli bez jawnie zdefiniowanego (zgodny z istniejącymi migracjami)
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

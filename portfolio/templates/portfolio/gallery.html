@@ -125,25 +125,25 @@
         <div class="col-6 col-md-3">
             <div class="gallery-kpi shadow-sm">
                 <div class="kpi-value text-primary">{{ total_photos }}</div>
-                <div class="kpi-label">📷 Zdjęć</div>
+                <div class="kpi-label"><i class="bi bi-camera" aria-hidden="true"></i> Zdjęć</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="gallery-kpi shadow-sm">
                 <div class="kpi-value text-success">{{ total_albums }}</div>
-                <div class="kpi-label">📁 Albumów</div>
+                <div class="kpi-label"><i class="bi bi-folder2-open" aria-hidden="true"></i> Albumów</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="gallery-kpi shadow-sm">
                 <div class="kpi-value text-warning">{{ featured_count }}</div>
-                <div class="kpi-label">⭐ Wyróżnionych</div>
+                <div class="kpi-label"><i class="bi bi-star-fill" aria-hidden="true"></i> Wyróżnionych</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="gallery-kpi shadow-sm">
                 <div class="kpi-value text-info">{{ with_location }}</div>
-                <div class="kpi-label">📍 Z lokalizacją</div>
+                <div class="kpi-label"><i class="bi bi-geo-alt" aria-hidden="true"></i> Z lokalizacją</div>
             </div>
         </div>
     </div>
@@ -231,26 +231,26 @@
     <div id="masonryGrid" class="masonry-grid" id="sortableGrid">
         {% for photo in photos %}
         <div class="masonry-item shadow-sm border sortable-item" data-id="{{ photo.id }}" onclick="openLightboxByIndex({{ forloop.counter0 }})">
-            {% if photo.is_featured %}<div class="is-featured-badge">⭐ Wyróżnione</div>{% endif %}
+            {% if photo.is_featured %}<div class="is-featured-badge"><i class="bi bi-star-fill" aria-hidden="true"></i> Wyróżnione</div>{% endif %}
             <div class="drag-handle">⠿</div>
             <img src="{{ photo.image.url }}" class="w-100 d-block" alt="{{ photo.title|default:'Zdjęcie' }}" loading="lazy">
             <div class="photo-overlay d-flex justify-content-between align-items-end w-100">
                 <div style="min-width:0;">
                     {% if photo.title %}<h6 class="mb-1 fw-bold text-white text-truncate" style="max-width:200px;">{{ photo.title }}</h6>{% endif %}
                     <div class="d-flex flex-wrap gap-1 align-items-center" style="font-size: 0.72rem; opacity:.8;">
-                        {% if photo.location %}<span>📍 {{ photo.location }}</span>{% endif %}
-                        {% if photo.camera %}<span>📷 {{ photo.camera }}</span>{% endif %}
+                        {% if photo.location %}<span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ photo.location }}</span>{% endif %}
+                        {% if photo.camera %}<span><i class="bi bi-camera" aria-hidden="true"></i> {{ photo.camera }}</span>{% endif %}
                     </div>
                 </div>
                 <div class="d-flex gap-1 ms-2">
-                    <button type="button" class="btn btn-sm btn-outline-light border-0 p-1" onclick="event.stopPropagation(); openEditModal({{ photo.id }})" title="Edytuj">✏️</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-1" onclick="openDeleteModal(event, '{% url 'delete_photo' photo.id %}')" title="Usuń">🗑️</button>
+                    <button type="button" class="btn btn-sm btn-outline-light border-0 p-1" onclick="event.stopPropagation(); openEditModal({{ photo.id }})" title="Edytuj"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-1" onclick="openDeleteModal(event, '{% url 'delete_photo' photo.id %}')" title="Usuń"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                 </div>
             </div>
         </div>
         {% empty %}
         <div class="text-center py-5 text-muted" style="column-span: all;">
-            <div style="font-size:3rem;">📷</div>
+            <div style="font-size:3rem;"><i class="bi bi-camera" aria-hidden="true"></i></div>
             <p class="mt-2">Jeszcze nic tu nie ma. Czas wrzucić pierwsze kadry!</p>
             <a href="{% url 'add_photo' %}" class="btn btn-primary rounded-pill px-4">Dodaj pierwsze zdjęcie</a>
         </div>
@@ -261,14 +261,14 @@
     <div id="squareGrid" class="square-grid d-none">
         {% for photo in photos %}
         <div class="square-item shadow-sm border sortable-item" data-id="{{ photo.id }}" onclick="openLightboxByIndex({{ forloop.counter0 }})">
-            {% if photo.is_featured %}<div class="is-featured-badge">⭐</div>{% endif %}
+            {% if photo.is_featured %}<div class="is-featured-badge"><i class="bi bi-star-fill" aria-hidden="true"></i></div>{% endif %}
             <div class="drag-handle">⠿</div>
             <img src="{{ photo.image.url }}" alt="{{ photo.title|default:'Zdjęcie' }}" loading="lazy">
             <div class="photo-overlay d-flex justify-content-between align-items-end w-100">
                 <div style="min-width:0; font-size:.72rem;">{% if photo.title %}<div class="fw-bold text-truncate">{{ photo.title }}</div>{% endif %}</div>
                 <div class="d-flex gap-1 ms-1">
-                    <button type="button" class="btn btn-sm btn-outline-light border-0 p-0" onclick="event.stopPropagation(); openEditModal({{ photo.id }})" title="Edytuj">✏️</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-0" onclick="openDeleteModal(event, '{% url 'delete_photo' photo.id %}')" title="Usuń">🗑️</button>
+                    <button type="button" class="btn btn-sm btn-outline-light border-0 p-0" onclick="event.stopPropagation(); openEditModal({{ photo.id }})" title="Edytuj"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-0" onclick="openDeleteModal(event, '{% url 'delete_photo' photo.id %}')" title="Usuń"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                 </div>
             </div>
         </div>
@@ -290,7 +290,7 @@
                 <span id="lbCounter" class="badge bg-white bg-opacity-20 text-white rounded-pill px-3 py-2 small fw-semibold">1 / 1</span>
                 <div class="d-flex gap-2">
                     <button id="lbFullscreenBtn" class="lb-nav-btn" onclick="toggleFullscreen()" title="Pełny ekran">⛶</button>
-                    <a id="lbDownload" href="#" download class="lb-nav-btn text-decoration-none d-flex align-items-center justify-content-center" title="Pobierz zdjęcie">💾</a>
+                    <a id="lbDownload" href="#" download class="lb-nav-btn text-decoration-none d-flex align-items-center justify-content-center" title="Pobierz zdjęcie"><i class="bi bi-floppy" aria-hidden="true"></i></a>
                     <button type="button" class="lb-nav-btn" data-bs-dismiss="modal" aria-label="Zamknij">✕</button>
                 </div>
             </div>
@@ -326,7 +326,7 @@
                     </div>
                     <div class="text-center mb-1">
                         <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="toggleExif()" id="lbExifToggle" style="font-size:.72rem; color:rgba(255,255,255,.5); border-color:rgba(255,255,255,.2);">
-                            📊 Dane EXIF
+                            <i class="bi bi-bar-chart" aria-hidden="true"></i> Dane EXIF
                         </button>
                     </div>
                 </div>
@@ -369,7 +369,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow rounded-4">
             <div class="modal-header border-bottom">
-                <h5 class="modal-title fw-bold">✏️ Edytuj zdjęcie</h5>
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil" aria-hidden="true"></i> Edytuj zdjęcie</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-4">
@@ -652,4 +652,4 @@ function showToast(msg) {
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 {% endblock %}
 
-
+
