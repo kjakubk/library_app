@@ -59,6 +59,11 @@
                         Ta pensja została już <strong>odebrana / wpłynęła na konto</strong>
                     </label>
                 </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted" for="{{ form.received_date.id_for_label }}">Data wpływu</label>
+                    {{ form.received_date }}
+                    <div class="form-text">{{ form.received_date.help_text }} Po zaznaczeniu „wpłynęła” na koncie docelowym powstaje transakcja przychodu; po odznaczeniu jest usuwana.</div>
+                </div>
             </div>
 
             <div class="card-footer bg-transparent border-0 px-4 pb-4 pt-0 d-flex align-items-center justify-content-between">

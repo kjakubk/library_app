@@ -219,10 +219,12 @@
         
         <!-- Wyszukiwarka i przycisk filtrów -->
         <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 flex-grow-1">
-            <div class="input-group input-group-sm bg-body-secondary rounded-pill border px-3 py-2 align-items-center flex-grow-1" style="max-width: 100%;">
+            <form method="GET" action="" class="input-group input-group-sm bg-body-secondary rounded-pill border px-3 py-2 align-items-center flex-grow-1 m-0" style="max-width: 100%;" role="search">
                 <span class="text-muted me-2"><i class="bi bi-search" aria-hidden="true"></i></span>
-                <input type="text" id="searchInput" class="form-control form-control-sm border-0 bg-transparent shadow-none text-body" placeholder="Szukaj po tytule, autorze, wydawnictwie lub ISBN...">
-            </div>
+                <input type="search" name="q" id="searchInput" value="{{ search_query }}" class="form-control form-control-sm border-0 bg-transparent shadow-none text-body" placeholder="Szukaj po tytule, autorze, wydawnictwie lub ISBN… (Enter — w całej bibliotece)">
+                {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                {% if selected_status %}<input type="hidden" name="status" value="{{ selected_status }}">{% endif %}
+            </form>
             <button class="btn btn-outline-info btn-sm rounded-pill px-4 py-2 fw-medium d-flex justify-content-center align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#filtersCollapse" aria-expanded="false" aria-controls="filtersCollapse">
                 <i class="bi bi-gear" aria-hidden="true"></i> Filtry
             </button>
@@ -250,6 +252,7 @@
                 <a href="{% url 'book_import_csv' %}" class="btn btn-outline-secondary btn-sm px-3 py-2 rounded-pill fw-medium d-flex align-items-center gap-1 text-decoration-none">
                     <i class="bi bi-folder2-open" aria-hidden="true"></i> Import CSV
                 </a>
+                {% include 'library/partials/export_menu.html' with key='book' %}
                 <a href="{% url 'book_create' %}" class="btn btn-success btn-sm px-3.5 py-2 rounded-pill fw-semibold d-flex align-items-center gap-1 shadow-sm text-decoration-none">
                     <i class="bi bi-plus-lg"></i> Dodaj
                 </a>
@@ -258,22 +261,25 @@
     </div>
 
     <!-- Panel filtrów -->
-    <div class="collapse mb-4" id="filtersCollapse">
+    {% load query_tags %}
+    <div class="collapse mb-4{% if selected_category or selected_status %} show{% endif %}" id="filtersCollapse">
         <div class="card card-body bg-body shadow-sm border rounded-4 p-3 p-md-4">
             <h6 class="fw-bold text-body mb-2 small text-uppercase" style="letter-spacing: 0.5px;">Status czytania:</h6>
-            <div class="d-flex flex-wrap gap-2 mb-3" id="statusFiltersContainer">
-                <button type="button" class="btn btn-sm btn-secondary active status-filter-btn rounded-pill px-3" data-status="ALL">Wszystkie</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary status-filter-btn rounded-pill px-3" data-status="read">Przeczytane</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary status-filter-btn rounded-pill px-3" data-status="unread">Nieprzeczytane</button>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a href="{% query_with status='' %}" class="btn btn-sm rounded-pill px-3 {% if not selected_status %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">Wszystkie</a>
+                <a href="{% query_with status='read' %}" class="btn btn-sm rounded-pill px-3 {% if selected_status == 'read' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">Przeczytane</a>
+                <a href="{% query_with status='unread' %}" class="btn btn-sm rounded-pill px-3 {% if selected_status == 'unread' %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">Nieprzeczytane</a>
             </div>
 
             <hr class="my-2 border-secondary border-opacity-25">
 
             <h6 class="fw-bold text-body mb-2 mt-2 small text-uppercase" style="letter-spacing: 0.5px;">Filtruj według gatunku:</h6>
-            <div class="d-flex flex-wrap gap-2" id="genreFiltersContainer">
-                <button type="button" class="btn btn-sm btn-secondary active genre-filter-btn rounded-pill px-3" data-genre="ALL">Wszystkie gatunki</button>
-                <button type="button" class="btn btn-sm btn-outline-warning genre-filter-btn text-body rounded-pill px-3" data-genre="NONE"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Brak kategorii</button>
-                <!-- Dynamicznie załadowane przyciski -->
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% query_with category='' %}" class="btn btn-sm rounded-pill px-3 {% if not selected_category %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">Wszystkie gatunki</a>
+                <a href="{% query_with category='__none__' %}" class="btn btn-sm rounded-pill px-3 {% if selected_category == '__none__' %}btn-warning active text-dark{% else %}btn-outline-warning text-body{% endif %}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Brak kategorii</a>
+                {% for genre in genre_filters %}
+                    <a href="{% query_with category=genre %}" class="btn btn-sm rounded-pill px-3 {% if selected_category == genre %}btn-secondary active{% else %}btn-outline-secondary{% endif %}">{{ genre }}</a>
+                {% endfor %}
             </div>
         </div>
     </div>
@@ -473,6 +479,8 @@
             {% endfor %}
         </div>
 
+        {% include 'library/partials/pagination.html' %}
+
         <!-- Pływający panel masowych akcji (Floating Pill) -->
         <div id="bulkActionsBar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 bg-body-tertiary border p-2 p-md-3 rounded-4 rounded-md-pill shadow-lg" style="display: none; z-index: 1050; width: 95vw; max-width: 600px;">
             <div class="d-flex flex-column flex-md-row align-items-center gap-2 gap-md-3 justify-content-center">
@@ -543,8 +551,6 @@
         const searchInput = document.getElementById('searchInput');
         const bookRows = document.querySelectorAll('.book-row');
         const bookGridCards = document.querySelectorAll('.book-grid-card');
-        const genreContainer = document.getElementById('genreFiltersContainer');
-        const statusBtns = document.querySelectorAll('.status-filter-btn');
         const selectAllCheckbox = document.getElementById('selectAllCheckbox');
         const bookCheckboxes = document.querySelectorAll('.book-checkbox');
         const bulkBar = document.getElementById('bulkActionsBar');
@@ -557,26 +563,6 @@
         let activeStatus = 'ALL';
         let searchQuery = '';
 
-        // Automatyczne zbieranie gatunków
-        let genresSet = new Set();
-        bookRows.forEach(row => {
-            let cats = row.getAttribute('data-categories');
-            if (cats) {
-                cats.split(',').forEach(c => {
-                    let cleanCat = c.trim();
-                    if (cleanCat) genresSet.add(cleanCat);
-                });
-            }
-        });
-
-        genresSet.forEach(genre => {
-            let btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'btn btn-sm btn-outline-secondary genre-filter-btn text-capitalize rounded-pill px-3';
-            btn.setAttribute('data-genre', genre);
-            btn.textContent = genre;
-            genreContainer.appendChild(btn);
-        });
 
         // Obsługa suwaków AJAX (zmiana statusu w locie)
         document.querySelectorAll('.read-toggle-switch').forEach(toggle => {
@@ -617,9 +603,9 @@
             trigger.addEventListener('click', function() {
                 let genre = this.getAttribute('data-genre');
                 if (genre) {
-                    searchInput.value = genre;
-                    searchQuery = genre.toLowerCase().trim();
-                    filterItems();
+                    const params = new URLSearchParams();
+                    params.set('category', genre);
+                    window.location.search = params.toString();
                 }
             });
         });
@@ -628,49 +614,10 @@
             trigger.addEventListener('click', function() {
                 let author = this.getAttribute('data-author');
                 if (author) {
-                    searchInput.value = author;
-                    searchQuery = author.toLowerCase().trim();
-                    filterItems();
+                    const params = new URLSearchParams();
+                    params.set('q', author);
+                    window.location.search = params.toString();
                 }
-            });
-        });
-
-        // Filtry gatunków
-        const allGenreBtns = document.querySelectorAll('.genre-filter-btn');
-        allGenreBtns.forEach(btn => {
-            btn.addEventListener('click', function() {
-                allGenreBtns.forEach(b => {
-                    b.classList.remove('active', 'btn-secondary', 'btn-warning');
-                    if (b.getAttribute('data-genre') === 'NONE') {
-                        b.classList.add('btn-outline-warning', 'text-body');
-                    } else {
-                        b.classList.add('btn-outline-secondary');
-                    }
-                });
-                
-                activeGenre = this.getAttribute('data-genre');
-                if (activeGenre === 'NONE') {
-                    this.classList.remove('btn-outline-warning', 'text-body');
-                    this.classList.add('active', 'btn-warning', 'text-dark');
-                } else {
-                    this.classList.remove('btn-outline-secondary');
-                    this.classList.add('active', 'btn-secondary');
-                }
-                filterItems();
-            });
-        });
-
-        // Filtry statusu
-        statusBtns.forEach(btn => {
-            btn.addEventListener('click', function() {
-                statusBtns.forEach(b => {
-                    b.classList.remove('active', 'btn-secondary');
-                    b.classList.add('btn-outline-secondary');
-                });
-                this.classList.remove('btn-outline-secondary');
-                this.classList.add('active', 'btn-secondary');
-                activeStatus = this.getAttribute('data-status');
-                filterItems();
             });
         });
 

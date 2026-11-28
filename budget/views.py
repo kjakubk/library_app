@@ -19,6 +19,7 @@ from .models import (
     Account, Category, Transaction, MonthlyBudget,
     RecurringPayment, PlannedExpense, PlannedIncome
 )
+from . import services
 from .forms import (
     TransactionForm, AccountForm, CategoryForm,
     MonthlyBudgetForm, RecurringPaymentForm, PlannedExpenseForm,
@@ -128,16 +129,10 @@ def budget_dashboard(request):
     total_wishlist_cost = PlannedExpense.objects.filter(status='planned').aggregate(total=Sum('estimated_amount'))['total'] or Decimal('0.00')
 
     # 6. PŁATNOŚCI STAŁE & RATY
-    recurring_payments = RecurringPayment.objects.filter(is_active=True).select_related('category', 'account')
-    recurring_items = []
-    for rec in recurring_payments:
-        recurring_items.append({
-            'obj': rec,
-            'is_paid': rec.is_paid_in_month(current_year, current_month),
-            'remaining_installments': rec.get_remaining_installments(current_year, current_month),
-            'remaining_amount': rec.get_remaining_amount(current_year, current_month),
-            'progress_percentage': rec.get_progress_percentage(current_year, current_month),
-        })
+    recurring_items = recurring_items_for_month(
+        RecurringPayment.objects.filter(is_active=True), current_year, current_month, only_due=True)
+    recurring_due_total = sum((i['obj'].amount for i in recurring_items), Decimal('0.00'))
+    recurring_paid_total = sum((i['paid_amount'] for i in recurring_items if i['is_paid']), Decimal('0.00'))
 
     # 7. OSTATNIE TRANSAKCJE W TYM MIESIĄCU
     recent_transactions = Transaction.objects.filter(
@@ -189,6 +184,9 @@ def budget_dashboard(request):
         'total_wishlist_cost': total_wishlist_cost,
         'planned_expense_form': planned_expense_form,
         'recurring_items': recurring_items,
+        'recurring_due_total': recurring_due_total,
+        'recurring_paid_total': recurring_paid_total,
+        'recurring_unpaid_total': recurring_due_total - recurring_paid_total,
         'recent_transactions': recent_transactions,
         'quick_tx_form': quick_tx_form,
         'accounts': all_active_accounts,
@@ -464,6 +462,33 @@ def get_effective_budget_items(year, month):
 # USTAWIENIA, LIMITY BUDŻETOWE & PŁATNOŚCI STAŁE
 # ==========================================
 
+def recurring_items_for_month(queryset, year, month, only_due=False):
+    """Płatności cykliczne z ich stanem w danym miesiącu (termin, opłacenie, raty)."""
+    items = []
+    payments = queryset.select_related('category', 'account').prefetch_related('occurrences')
+    for rec in payments:
+        is_due = rec.is_due_in_month(year, month)
+        if only_due and not is_due:
+            continue
+        occurrence = rec.occurrence_for(year, month)
+        is_paid = rec.is_paid_in_month(year, month)
+        next_due = None if is_due else rec.next_due_month(year, month)
+        items.append({
+            'obj': rec,
+            'is_due': is_due,
+            'is_paid': is_paid,
+            'paid_amount': occurrence.amount if occurrence else rec.amount,
+            'paid_date': occurrence.paid_date if occurrence else (rec.last_paid_date if is_paid else None),
+            'next_due': date(next_due[0], next_due[1], 1) if next_due else None,
+            'is_finished': not is_due and next_due is None,
+            'history': list(rec.occurrences.all())[:6],
+            'remaining_installments': rec.get_remaining_installments(year, month),
+            'remaining_amount': rec.get_remaining_amount(year, month),
+            'progress_percentage': rec.get_progress_percentage(year, month),
+        })
+    return items
+
+
 @login_required
 def budget_settings(request):
     today = timezone.now().date()
@@ -474,18 +499,7 @@ def budget_settings(request):
     categories_income = Category.objects.filter(category_type='income')
     
     budget_items, total_budget_limit, total_budget_spent = get_effective_budget_items(current_year, current_month)
-    recurring_payments = RecurringPayment.objects.all().select_related('category', 'account')
-
-    # Przygotowanie danych rat i statusu opłacenia dla płatności stałych
-    recurring_items = []
-    for rec in recurring_payments:
-        recurring_items.append({
-            'obj': rec,
-            'is_paid': rec.is_paid_in_month(current_year, current_month),
-            'remaining_installments': rec.get_remaining_installments(current_year, current_month),
-            'remaining_amount': rec.get_remaining_amount(current_year, current_month),
-            'progress_percentage': rec.get_progress_percentage(current_year, current_month),
-        })
+    recurring_items = recurring_items_for_month(RecurringPayment.objects.all(), current_year, current_month)
 
     category_form = CategoryForm()
     budget_form = MonthlyBudgetForm(initial={'year': current_year, 'month': current_month})
@@ -581,6 +595,9 @@ def recurring_payment_create(request):
     if form.is_valid():
         rec = form.save()
         messages.success(request, f'Dodano płatność stałą / ratę: {rec.title}')
+        if form.cleaned_data.get('is_paid_this_month'):
+            today = timezone.now().date()
+            services.mark_recurring_paid(rec, today.year, today.month)
     else:
         err_list = [f"{field}: {errs[0]}" if field != '__all__' else errs[0] for field, errs in form.errors.items()]
         messages.error(request, f'Błąd podczas dodawania płatności stałej: {", ".join(err_list)}')
@@ -596,47 +613,20 @@ def recurring_payment_toggle_paid(request, pk):
     target_year = safe_int(request.POST.get('year'), today.year, 1900, 2200)
     target_month = safe_int(request.POST.get('month'), today.month, 1, 12)
     
-    # Sprawdzamy czy w docelowym miesiącu jest już opłacona
     if not rec.is_paid_in_month(target_year, target_month):
-        target_day = min(rec.due_day, 28)
-        try:
-            paid_date = date(target_year, target_month, target_day)
-        except Exception:
+        paid_date = None
+        if target_year == today.year and target_month == today.month:
             paid_date = today
-
-        rec.last_paid_date = paid_date
-        rec.save()
-
-        # Tworzymy transakcję wydatku (o ile jeszcze nie istnieje)
-        if rec.account:
-            tx_title = f"[Stała opłata] {rec.title}"
-            if not Transaction.objects.filter(account=rec.account, title=tx_title, date__year=target_year, date__month=target_month).exists():
-                Transaction.objects.create(
-                    account=rec.account,
-                    category=rec.category,
-                    transaction_type='expense',
-                    amount=rec.amount,
-                    date=paid_date,
-                    title=tx_title,
-                    notes=f"Automatyczny wpis z listy opłat cyklicznych ({rec.get_frequency_display()})"
-                )
-                messages.success(request, f'Oznaczono jako opłacone w {target_month:02d}/{target_year} i dodano wydatek {rec.amount:,.2f} PLN!')
-            else:
-                messages.success(request, f'Oznaczono płatność "{rec.title}" jako opłaconą.')
+        _occ, created_tx = services.mark_recurring_paid(rec, target_year, target_month, paid_date=paid_date)
+        if created_tx:
+            messages.success(request, f'Oznaczono jako opłacone w {target_month:02d}/{target_year} i dodano wydatek {rec.amount:,.2f} PLN.')
+        elif not rec.account_id:
+            messages.success(request, f'Oznaczono płatność "{rec.title}" jako opłaconą (bez konta — nie dodano wydatku).')
         else:
             messages.success(request, f'Oznaczono płatność "{rec.title}" jako opłaconą.')
     else:
-        rec.last_paid_date = None
-        rec.save()
-
-        # Usuwamy automatycznie wygenerowany wydatek z tego miesiąca
-        Transaction.objects.filter(
-            account=rec.account,
-            title=f"[Stała opłata] {rec.title}",
-            date__year=target_year,
-            date__month=target_month
-        ).delete()
-        messages.info(request, f'Cofnięto status opłacenia dla "{rec.title}".')
+        services.unmark_recurring_paid(rec, target_year, target_month)
+        messages.info(request, f'Cofnięto opłacenie „{rec.title}” w {target_month:02d}/{target_year} i usunięto powiązany wydatek.')
 
     return redirect(safe_next_url(request, reverse('budget_dashboard')))
 
@@ -1005,7 +995,8 @@ def planned_income_create(request):
     month = request.POST.get('month', timezone.now().month)
     if form.is_valid():
         pi = form.save()
-        messages.success(request, f'Dodano planowaną pensję/wpływ: "{pi.title}" ({pi.amount:,.2f} PLN)')
+        extra = services.income_sync_message(pi, services.sync_income_transaction(pi))
+        messages.success(request, f'Dodano planowaną pensję/wpływ: "{pi.title}" ({pi.amount:,.2f} PLN). {extra}'.strip())
     else:
         err_list = [f"{field}: {errs[0]}" if field != '__all__' else errs[0] for field, errs in form.errors.items()]
         messages.error(request, f'Błąd podczas dodawania pensji: {", ".join(err_list)}')
@@ -1022,8 +1013,9 @@ def planned_income_edit(request, pk):
     if request.method == 'POST':
         form = PlannedIncomeForm(request.POST, instance=item)
         if form.is_valid():
-            form.save()
-            messages.success(request, f'Zaktualizowano pensję: "{item.title}"')
+            item = form.save()
+            extra = services.income_sync_message(item, services.sync_income_transaction(item))
+            messages.success(request, f'Zaktualizowano pensję: "{item.title}". {extra}'.strip())
             next_url = safe_next_url(request, None)
             if next_url:
                 return redirect(next_url)
@@ -1045,8 +1037,13 @@ def planned_income_delete(request, pk):
     item = get_object_or_404(PlannedIncome, pk=pk)
     title = item.title
     y, m = item.year, item.month
+    linked_tx = item.transaction
     item.delete()
-    messages.info(request, f'Usunięto planowaną pensję: "{title}"')
+    if linked_tx:
+        linked_tx.delete()
+        messages.info(request, f'Usunięto planowaną pensję: "{title}" i jej transakcję przychodu.')
+    else:
+        messages.info(request, f'Usunięto planowaną pensję: "{title}"')
     next_url = safe_next_url(request, None)
     if next_url:
         return redirect(next_url)
@@ -1061,9 +1058,10 @@ def planned_income_toggle_received(request, pk):
     item.is_received = not item.is_received
     item.received_date = today if item.is_received else None
     item.save()
+    extra = services.income_sync_message(item, services.sync_income_transaction(item))
 
     status_str = "wpłynęła na konto" if item.is_received else "oznaczona jako oczekująca"
-    messages.success(request, f'Pensja "{item.title}" została {status_str}.')
+    messages.success(request, f'Pensja "{item.title}" została {status_str}. {extra}'.strip())
     next_url = safe_next_url(request, None)
     if next_url:
         return redirect(next_url)

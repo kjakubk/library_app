@@ -1,6 +1,8 @@
 from django.urls import path
 from . import views
 from .views_search import global_search, book_isbn_diagnostics
+from . import views_export, views_loans
+
 
 urlpatterns = [
     # ==========================================
@@ -75,6 +77,15 @@ urlpatterns = [
     path('gry-cyfrowe/dodaj/', views.digital_game_create, name='digital_game_create'),
     path('gry-cyfrowe/<int:pk>/edytuj/', views.digital_game_edit, name='digital_game_edit'),
     path('gry-cyfrowe/<int:pk>/usun/', views.digital_game_delete, name='digital_game_delete'),
+
+    # ==========================================
+    # WYPOŻYCZENIA I EKSPORT
+    # ==========================================
+    path('wypozyczenia/', views_loans.loan_list, name='loan_list'),
+    path('wypozyczenia/dodaj/<str:key>/<int:pk>/', views_loans.loan_create, name='loan_create'),
+    path('wypozyczenia/<int:pk>/zwrot/', views_loans.loan_return, name='loan_return'),
+    path('wypozyczenia/<int:pk>/usun/', views_loans.loan_delete, name='loan_delete'),
+    path('eksport/<str:key>.<str:fmt>', views_export.collection_export, name='collection_export'),
 
     # ==========================================
     # 9. ENDPOINTY API (ISBN LOOKUP)

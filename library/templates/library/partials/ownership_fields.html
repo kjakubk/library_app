@@ -1,0 +1,21 @@
+{# Zakup i miejsce w domu — wspólne dla wszystkich kolekcji #}
+<div class="col-12 ownership-fields">
+    <details class="border rounded-4 bg-body-tertiary px-3 py-2 my-2" {% if form.instance.purchase_date or form.instance.purchase_place or form.instance.purchase_price or form.instance.storage_location or form.errors %}open{% endif %}>
+        <summary class="fw-semibold text-body py-1" style="cursor: pointer;">
+            <i class="bi bi-bag me-1" aria-hidden="true"></i> Zakup i miejsce w domu
+            <span class="text-muted small fw-normal ms-1">— opcjonalnie</span>
+        </summary>
+        <div class="row g-3 pt-2 pb-2">
+            {% for field in form.ownership_fields %}
+                <div class="col-12 col-md-6">
+                    <label for="{{ field.id_for_label }}" class="form-label small fw-bold text-muted mb-1">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="text-danger small mt-1 fw-bold">{{ field.errors|striptags }}</div>{% endif %}
+                </div>
+            {% endfor %}
+        </div>
+        <datalist id="storageLocationOptions">
+            {% for loc in form.storage_location_options %}<option value="{{ loc }}">{% endfor %}
+        </datalist>
+    </details>
+</div>

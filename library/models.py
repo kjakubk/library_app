@@ -1,4 +1,7 @@
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
+from django.utils import timezone
 
 
 # ==========================================
@@ -34,10 +37,30 @@ CATEGORY_CHOICES = [
 
 
 # ==========================================
+# WSPÓLNE POLA: ZAKUP I MIEJSCE W DOMU
+# ==========================================
+
+class OwnershipInfo(models.Model):
+    """Pola wspólne dla wszystkich kolekcji: skąd, kiedy, za ile i gdzie leży."""
+    purchase_date = models.DateField(blank=True, null=True, verbose_name="Data zakupu")
+    purchase_place = models.CharField(max_length=200, blank=True, default='', verbose_name="Miejsce zakupu (sklep, Allegro, OLX, prezent…)")
+    purchase_price = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, verbose_name="Cena zakupu (PLN)")
+    storage_location = models.CharField(max_length=200, blank=True, default='', verbose_name="Miejsce w domu (pokój, regał, pudło)")
+    # Usunięcie przedmiotu usuwa też jego historię wypożyczeń.
+    loans = GenericRelation('Loan')
+
+    class Meta:
+        abstract = True
+
+
+OWNERSHIP_FIELDS = ['purchase_date', 'purchase_place', 'purchase_price', 'storage_location']
+
+
+# ==========================================
 # 1. PORCELANA
 # ==========================================
 
-class Porcelain(models.Model):
+class Porcelain(OwnershipInfo):
     CONDITION_CHOICES = [
         ('Idealny', 'Idealny (Witrynowy)'),
         ('Bardzo dobry', 'Bardzo dobry'),
@@ -158,7 +181,7 @@ class Porcelain(models.Model):
 # 2. PŁYTY WINYLOWE
 # ==========================================
 
-class VinylRecord(models.Model):
+class VinylRecord(OwnershipInfo):
     GENRE_CHOICES = [
         ('Rock', 'Rock'),
         ('Pop', 'Pop'),
@@ -225,7 +248,7 @@ class VinylRecord(models.Model):
 # 3. KSIĄŻKI
 # ==========================================
 
-class Book(models.Model):
+class Book(OwnershipInfo):
     """Model książki zawierający pełne metadane, statusy czytania i parametry egzemplarza."""
     
     # 1. Identyfikatory i dane podstawowe
@@ -299,7 +322,7 @@ class Book(models.Model):
 # 4. GRY WIDEO
 # ==========================================
 
-class VideoGame(models.Model):
+class VideoGame(OwnershipInfo):
     GENRE_CHOICES = [
         ('Akcja', 'Akcja (Action)'),
         ('RPG', 'RPG (Role-Playing Game)'),
@@ -362,7 +385,7 @@ class VideoGame(models.Model):
 # 5. GRY PLANSZOWE
 # ==========================================
 
-class BoardGame(models.Model):
+class BoardGame(OwnershipInfo):
     title = models.CharField(max_length=200, verbose_name="Tytuł gry")
     publisher = models.CharField(max_length=200, blank=True, null=True, verbose_name="Wydawca")
     category = models.CharField(max_length=100, blank=True, null=True, verbose_name="Kategoria (np. Strategiczna, Rodzinna)")
@@ -398,7 +421,7 @@ class BoardGame(models.Model):
 # 6. KONSOLE I AKCESORIA
 # ==========================================
 
-class ConsoleHardware(models.Model):
+class ConsoleHardware(OwnershipInfo):
     name = models.CharField(max_length=200, verbose_name="Nazwa konsoli / akcesorium")
     manufacturer = models.CharField(max_length=200, blank=True, null=True, verbose_name="Producent (np. Sony, Nintendo)")
     category = models.CharField(max_length=100, blank=True, null=True, verbose_name="Kategoria (np. Konsola, Pad, Karta pamięci)")
@@ -430,7 +453,7 @@ class ConsoleHardware(models.Model):
 # 7. INNE ANTYKI
 # ==========================================
 
-class Antique(models.Model):
+class Antique(OwnershipInfo):
     name = models.CharField(max_length=200, verbose_name="Nazwa przedmiotu (np. Lampa, Obraz, Ramka)")
     material = models.CharField(max_length=100, blank=True, null=True, verbose_name="Materiał (np. Mosiądz, Szkło, Drewno)")
     style = models.CharField(max_length=100, blank=True, null=True, verbose_name="Styl / Epoka")
@@ -461,7 +484,7 @@ class Antique(models.Model):
 # 8. GRY CYFROWE
 # ==========================================
 
-class DigitalGame(models.Model):
+class DigitalGame(OwnershipInfo):
     PLATFORM_CHOICES = [
         ('Steam', 'Steam'),
         ('Epic Games', 'Epic Games'),
@@ -501,3 +524,39 @@ class DigitalGame(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.platform})"
+
+
+# ==========================================
+# WYPOŻYCZENIA (dowolny przedmiot z kolekcji)
+# ==========================================
+
+class Loan(models.Model):
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, verbose_name="Rodzaj przedmiotu")
+    object_id = models.PositiveBigIntegerField(verbose_name="ID przedmiotu")
+    item = GenericForeignKey('content_type', 'object_id')
+
+    borrower = models.CharField(max_length=150, verbose_name="Komu wypożyczono")
+    contact = models.CharField(max_length=150, blank=True, default='', verbose_name="Kontakt (telefon, e-mail)")
+    lent_on = models.DateField(default=timezone.localdate, verbose_name="Data wypożyczenia")
+    due_on = models.DateField(blank=True, null=True, verbose_name="Termin zwrotu")
+    returned_on = models.DateField(blank=True, null=True, verbose_name="Data zwrotu")
+    notes = models.TextField(blank=True, default='', verbose_name="Notatki")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Wypożyczenie"
+        verbose_name_plural = "Wypożyczenia"
+        ordering = ['returned_on', '-lent_on', '-id']
+        indexes = [models.Index(fields=['content_type', 'object_id'])]
+
+    def __str__(self):
+        return f"{self.item} → {self.borrower}"
+
+    @property
+    def is_active(self):
+        return self.returned_on is None
+
+    @property
+    def is_overdue(self):
+        return self.is_active and self.due_on is not None and self.due_on < timezone.localdate()
+

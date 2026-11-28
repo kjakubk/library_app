@@ -240,26 +240,71 @@ class RecurringPayment(models.Model):
     def __str__(self):
         return f"{self.title} ({self.amount:,.2f} PLN / {self.get_frequency_display()})"
 
+    FREQUENCY_STEP = {'monthly': 1, 'quarterly': 3, 'yearly': 12}
+
+    @property
+    def step_months(self):
+        return self.FREQUENCY_STEP.get(self.frequency, 1)
+
+    def _months_from_start(self, year, month):
+        start = self.start_date or timezone.now().date()
+        return (year - start.year) * 12 + (month - start.month)
+
+    def _last_index(self):
+        """Numer (od 0) ostatniej płatności albo None, gdy płatność jest bezterminowa."""
+        candidates = []
+        if self.end_date:
+            candidates.append(self._months_from_start(self.end_date.year, self.end_date.month) // self.step_months)
+        if self.total_installments:
+            candidates.append(self.total_installments - 1)
+        return min(candidates) if candidates else None
+
+    def is_due_in_month(self, year, month):
+        """Czy w danym miesiącu przypada termin tej płatności (z uwzględnieniem częstotliwości)."""
+        diff = self._months_from_start(year, month)
+        if diff < 0 or diff % self.step_months:
+            return False
+        last = self._last_index()
+        return last is None or diff // self.step_months <= last
+
+    def next_due_month(self, year, month):
+        """Najbliższy miesiąc (rok, miesiąc) z terminem płatności — od podanego włącznie."""
+        diff = max(0, self._months_from_start(year, month))
+        index = -(-diff // self.step_months)
+        last = self._last_index()
+        if last is not None and index > last:
+            return None
+        start = self.start_date or timezone.now().date()
+        total = start.year * 12 + start.month - 1 + index * self.step_months
+        return total // 12, total % 12 + 1
+
+    def _occurrence_cache(self):
+        # Korzysta z prefetch_related('occurrences'), jeśli został użyty.
+        return {(o.year, o.month): o for o in self.occurrences.all()}
+
+    def occurrence_for(self, year, month):
+        return self._occurrence_cache().get((year, month))
+
     def is_paid_in_month(self, year, month):
         """Sprawdza czy płatność została oznaczona jako opłacona w danym miesiącu."""
+        if self.pk and self.occurrence_for(year, month):
+            return True
         if not self.last_paid_date:
             return False
         return self.last_paid_date.year == year and self.last_paid_date.month == month
 
     def get_remaining_installments(self, current_year=None, current_month=None):
-        """Zwraca liczbę rat/miesięcy pozostałych do końca spłaty."""
+        """Zwraca liczbę rat pozostałych do końca spłaty (licząc bieżący termin)."""
         today = timezone.now().date()
         c_year = current_year or today.year
         c_month = current_month or today.month
 
-        if self.end_date:
-            months = (self.end_date.year - c_year) * 12 + (self.end_date.month - c_month) + 1
-            return max(0, months)
-        elif self.total_installments and self.start_date:
-            elapsed = (c_year - self.start_date.year) * 12 + (c_month - self.start_date.month)
-            remaining = self.total_installments - max(0, elapsed)
-            return max(0, remaining)
-        return None
+        last = self._last_index()
+        if last is None:
+            return None
+        diff = max(0, self._months_from_start(c_year, c_month))
+        first = -(-diff // self.step_months)
+        return max(0, last - first + 1)
 
     def get_remaining_amount(self, current_year=None, current_month=None):
         """Zwraca łączną kwotę pozostałą do całkowitej spłaty."""
@@ -274,18 +319,38 @@ class RecurringPayment(models.Model):
         c_year = current_year or today.year
         c_month = current_month or today.month
 
-        if self.total_installments and self.total_installments > 0:
-            rem = self.get_remaining_installments(c_year, c_month)
-            if rem is not None:
-                paid = self.total_installments - rem
-                return min(100.0, max(0.0, (paid / self.total_installments) * 100))
-        elif self.end_date and self.start_date:
-            total_months = (self.end_date.year - self.start_date.year) * 12 + (self.end_date.month - self.start_date.month) + 1
-            rem = self.get_remaining_installments(c_year, c_month)
-            if total_months > 0 and rem is not None:
-                paid = total_months - rem
-                return min(100.0, max(0.0, (paid / total_months) * 100))
-        return None
+        last = self._last_index()
+        if last is None or last < 0:
+            return None
+        total = last + 1
+        rem = self.get_remaining_installments(c_year, c_month)
+        paid = total - rem
+        return min(100.0, max(0.0, (paid / total) * 100))
+
+
+class RecurringPaymentOccurrence(models.Model):
+    """Opłacenie płatności cyklicznej w konkretnym miesiącu (historia spłat)."""
+    payment = models.ForeignKey(RecurringPayment, on_delete=models.CASCADE, related_name='occurrences', verbose_name="Płatność")
+    year = models.IntegerField(verbose_name="Rok")
+    month = models.IntegerField(verbose_name="Miesiąc (1-12)")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Zapłacona kwota (PLN)")
+    paid_date = models.DateField(verbose_name="Data zapłaty")
+    transaction = models.ForeignKey(
+        Transaction, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recurring_occurrences', verbose_name="Transakcja wydatku"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Opłacona rata / płatność"
+        verbose_name_plural = "Historia płatności cyklicznych"
+        ordering = ['-year', '-month']
+        constraints = [
+            models.UniqueConstraint(fields=['payment', 'year', 'month'], name='uniq_recurring_occurrence_month'),
+        ]
+
+    def __str__(self):
+        return f"{self.payment.title} — {self.month:02d}/{self.year}"
 
 
 class PlannedExpense(models.Model):
@@ -358,6 +423,10 @@ class PlannedIncome(models.Model):
     is_received = models.BooleanField(default=False, verbose_name="Wpłynęła na konto")
     received_date = models.DateField(null=True, blank=True, verbose_name="Data wpływu")
     notes = models.TextField(blank=True, null=True, verbose_name="Notatki")
+    transaction = models.ForeignKey(
+        Transaction, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='planned_incomes', verbose_name="Transakcja przychodu"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

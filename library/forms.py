@@ -1,15 +1,57 @@
 from django import forms
-from .models import Book, VinylRecord, Porcelain, BoardGame, VideoGame, ConsoleHardware, Antique, DigitalGame
+from .models import (
+    OWNERSHIP_FIELDS, Antique, BoardGame, Book, ConsoleHardware, DigitalGame, Loan, Porcelain, VideoGame, VinylRecord,
+)
 
 
-class VinylRecordForm(forms.ModelForm):
+def storage_location_suggestions():
+    """Miejsca w domu użyte już w dowolnej kolekcji — do podpowiedzi w formularzu."""
+    values = set()
+    for model in (Book, VinylRecord, Porcelain, BoardGame, VideoGame, ConsoleHardware, Antique, DigitalGame):
+        values.update(model.objects.exclude(storage_location='').values_list('storage_location', flat=True).distinct()[:200])
+    return sorted(values, key=str.lower)
+
+
+class OwnershipFormMixin:
+    """Dodaje do formularza kolekcji pola zakupu i miejsca w domu (na końcu, z wyglądem Bootstrapa)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        widgets = {
+            'purchase_date': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
+            'purchase_place': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Allegro, antykwariat, prezent od…'}),
+            'purchase_price': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0', 'placeholder': '0.00'}),
+            'storage_location': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Salon, regał 2, półka górna', 'list': 'storageLocationOptions'}),
+        }
+        for name in OWNERSHIP_FIELDS:
+            field = self.fields.pop(name, None)
+            if field is None:
+                continue
+            field.widget = widgets[name]
+            field.required = False
+            self.fields[name] = field  # na koniec formularza
+
+    @property
+    def ownership_fields(self):
+        return [self[name] for name in OWNERSHIP_FIELDS if name in self.fields]
+
+    @property
+    def ownership_names(self):
+        return OWNERSHIP_FIELDS
+
+    @property
+    def storage_location_options(self):
+        return storage_location_suggestions()
+
+
+class VinylRecordForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = VinylRecord
         # Używamy dokładnie tych samych pól, które zdefiniowaliśmy w nowym modelu
         fields = [
             'artist', 'title', 'label', 'genre', 'release_year', 
             'disc_count', 'condition', 'price', 'front_cover', 'back_cover'
-        ]
+        ] + OWNERSHIP_FIELDS
         # Dodajemy klasy Bootstrapa dla ładnego wyglądu w przeglądarce
         widgets = {
             'artist': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Pink Floyd'}),
@@ -24,7 +66,7 @@ class VinylRecordForm(forms.ModelForm):
             'back_cover': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
-class BookForm(forms.ModelForm):
+class BookForm(OwnershipFormMixin, forms.ModelForm):
     """Formularz dynamicznie generujący wszystkie pola modelu Book (poza datą dodania)."""
     
     class Meta:
@@ -44,7 +86,7 @@ class CSVImportForm(forms.Form):
     )
 
 
-class PorcelainForm(forms.ModelForm):
+class PorcelainForm(OwnershipFormMixin, forms.ModelForm):
     signature_select = forms.ChoiceField(
         required=False,
         label="Sygnatura (Wybierz z listy lub dodaj nową)",
@@ -72,7 +114,7 @@ class PorcelainForm(forms.ModelForm):
             'image_1', 
             'image_2', 
             'image_3'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Np. Dzbanek do kawy'}),
             'style': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Wpisz styl lub wzór (np. China Blau)'}),
@@ -139,14 +181,14 @@ class PorcelainForm(forms.ModelForm):
             instance.save()
         return instance
 
-class BoardGameForm(forms.ModelForm):
+class BoardGameForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = BoardGame
         fields = [
             'title', 'publisher', 'category', 'release_year', 
             'min_players', 'max_players', 'playtime', 
             'condition', 'price', 'box_image', 'board_image'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. The Witcher: Old World'}),
             'publisher': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Rebel'}),
@@ -161,13 +203,13 @@ class BoardGameForm(forms.ModelForm):
             'board_image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
-class VideoGameForm(forms.ModelForm):
+class VideoGameForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = VideoGame
         fields = [
             'title', 'platform', 'genre', 'release_year', 
             'condition', 'price', 'cover_image', 'back_cover_image', 'media_image'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Cyberpunk 2077'}),
             'platform': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. PC, PS5, Xbox Series X'}),
@@ -181,13 +223,13 @@ class VideoGameForm(forms.ModelForm):
         }
 
 
-class ConsoleHardwareForm(forms.ModelForm):
+class ConsoleHardwareForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = ConsoleHardware
         fields = [
             'name', 'manufacturer', 'category', 'release_year', 
             'condition', 'price', 'image'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. PlayStation 5 / DualSense'}),
             'manufacturer': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Sony, Nintendo'}),
@@ -198,13 +240,13 @@ class ConsoleHardwareForm(forms.ModelForm):
             'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
-class AntiqueForm(forms.ModelForm):
+class AntiqueForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = Antique
         fields = [
             'name', 'material', 'style', 'year_of_origin', 
             'condition', 'price', 'image'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Lampa naftowa, Mosiężny świecznik'}),
             'material': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Mosiądz, Miedź, Szkło'}),
@@ -216,13 +258,13 @@ class AntiqueForm(forms.ModelForm):
         }
 
 
-class DigitalGameForm(forms.ModelForm):
+class DigitalGameForm(OwnershipFormMixin, forms.ModelForm):
     class Meta:
         model = DigitalGame
         fields = [
             'title', 'platform', 'genre', 'release_year', 
             'is_finished', 'notes', 'cover_image'
-        ]
+        ] + OWNERSHIP_FIELDS
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Wiedźmin 3: Dziki Gon'}),
             'platform': forms.Select(attrs={'class': 'form-select'}),
@@ -232,3 +274,24 @@ class DigitalGameForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'np. Wersja ze wszystkimi dodatkami (GOTY)'}),
             'cover_image': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*', 'capture': 'environment'}),
         }
+
+
+class LoanForm(forms.ModelForm):
+    class Meta:
+        model = Loan
+        fields = ['borrower', 'contact', 'lent_on', 'due_on', 'notes']
+        widgets = {
+            'borrower': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Marek', 'required': True}),
+            'contact': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'telefon lub e-mail (opcjonalnie)'}),
+            'lent_on': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
+            'due_on': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
+            'notes': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. stan przy wydaniu'}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        lent, due = cleaned.get('lent_on'), cleaned.get('due_on')
+        if lent and due and due < lent:
+            self.add_error('due_on', 'Termin zwrotu nie może być wcześniejszy niż data wypożyczenia.')
+        return cleaned
+

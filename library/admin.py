@@ -6,3 +6,11 @@ admin.site.register(VideoGame)
 admin.site.register(Book)
 admin.site.register(VinylRecord)
 admin.site.register(BoardGame)
+from .models import Loan
+
+
+@admin.register(Loan)
+class LoanAdmin(admin.ModelAdmin):
+    list_display = ('item', 'borrower', 'lent_on', 'due_on', 'returned_on')
+    list_filter = ('returned_on', 'content_type')
+    search_fields = ('borrower', 'notes')

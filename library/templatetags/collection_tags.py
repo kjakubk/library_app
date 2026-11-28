@@ -61,3 +61,31 @@ def thumb(image_field, size=480):
         return settings.MEDIA_URL + thumb_name
     except Exception:
         return original_url
+
+
+@register.inclusion_tag('library/partials/loan_panel.html', takes_context=True)
+def loan_panel(context, obj):
+    """Panel „Wypożyczenia” dla przedmiotu z kolekcji (+ zakup i miejsce, jeśli są uzupełnione)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from ..forms import LoanForm
+    from ..models import Loan
+    from ..views_loans import collection_for_model
+
+    if not obj or not getattr(obj, 'pk', None):
+        return {'show': False}
+    collection = collection_for_model(type(obj))
+    loans = list(Loan.objects.filter(content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk)
+                 .order_by('returned_on', '-lent_on')[:10])
+    active = next((l for l in loans if l.is_active), None)
+    request = context.get('request')
+    return {
+        'show': collection is not None,
+        'obj': obj,
+        'collection': collection,
+        'active_loan': active,
+        'past_loans': [l for l in loans if not l.is_active],
+        'form': LoanForm(),
+        'request': request,
+        'csrf_token': context.get('csrf_token'),
+    }

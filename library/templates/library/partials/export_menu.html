@@ -1,0 +1,11 @@
+{# Eksport kolekcji: {% include 'library/partials/export_menu.html' with key='book' %} #}
+<div class="dropdown">
+    <button class="btn btn-outline-secondary btn-sm px-3 py-2 rounded-pill fw-medium d-flex align-items-center gap-1 dropdown-toggle text-nowrap" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Pobierz listę do arkusza">
+        <i class="bi bi-download" aria-hidden="true"></i> Eksport
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <li><a class="dropdown-item" href="{% url 'collection_export' key 'xlsx' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}"><i class="bi bi-file-earmark-spreadsheet me-2"></i>Excel (.xlsx)</a></li>
+        <li><a class="dropdown-item" href="{% url 'collection_export' key 'csv' %}{% if request.GET.q %}?q={{ request.GET.q|urlencode }}{% endif %}"><i class="bi bi-filetype-csv me-2"></i>CSV (Excel, „;”)</a></li>
+        {% if request.GET.q %}<li><hr class="dropdown-divider"></li><li><span class="dropdown-item-text small text-muted">Tylko wyniki wyszukiwania „{{ request.GET.q }}”</span></li>{% endif %}
+    </ul>
+</div>

@@ -1,0 +1,93 @@
+{% extends 'library/base.html' %}
+
+{% block title %}Wypożyczenia - Kolekcje{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Wypożyczenia</h1>
+            <p class="text-muted small mb-0">Komu i kiedy pożyczyłeś coś z kolekcji. Nowe wypożyczenie dodasz na stronie przedmiotu, w panelu „Wypożyczenia”.</p>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Zakres">
+            <a href="?pokaz=aktywne" class="btn {% if show != 'wszystkie' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">U innych ({{ active_loans|length }})</a>
+            <a href="?pokaz=wszystkie" class="btn {% if show == 'wszystkie' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Z historią ({{ returned_count }} zwrotów)</a>
+        </div>
+    </div>
+
+    {% if overdue_count %}
+        <div class="alert alert-danger rounded-4"><i class="bi bi-exclamation-octagon me-1"></i> Po terminie zwrotu: <strong>{{ overdue_count }}</strong></div>
+    {% endif %}
+
+    <div class="card bg-body shadow-sm border rounded-4 overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-body-secondary small text-muted text-uppercase">
+                    <tr>
+                        <th class="ps-3 ps-md-4 py-3">Przedmiot</th>
+                        <th class="py-3">Komu</th>
+                        <th class="py-3">Od</th>
+                        <th class="py-3">Zwrot do</th>
+                        <th class="pe-3 pe-md-4 py-3 text-end">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in active_loans %}
+                        <tr class="{% if row.loan.is_overdue %}table-danger{% endif %}">
+                            <td class="ps-3 ps-md-4">
+                                {% if row.url %}<a href="{{ row.url }}#wypozyczenia" class="fw-semibold text-body">{{ row.title }}</a>{% else %}<span class="text-muted">{{ row.title }}</span>{% endif %}
+                                {% if row.collection %}<div class="small text-muted"><i class="bi {{ row.collection.icon }} me-1"></i>{{ row.collection.name }}</div>{% endif %}
+                            </td>
+                            <td>{{ row.loan.borrower }}{% if row.loan.contact %}<div class="small text-muted">{{ row.loan.contact }}</div>{% endif %}</td>
+                            <td class="small">{{ row.loan.lent_on|date:"d.m.Y" }}</td>
+                            <td class="small">{% if row.loan.due_on %}{{ row.loan.due_on|date:"d.m.Y" }}{% if row.loan.is_overdue %} <span class="badge text-bg-danger">po terminie</span>{% endif %}{% else %}—{% endif %}</td>
+                            <td class="pe-3 pe-md-4 text-end">
+                                <form method="POST" action="{% url 'loan_return' row.loan.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">Zwrócone</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-5">Nic nie jest teraz wypożyczone.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if show == 'wszystkie' %}
+        <h2 class="h6 fw-bold mb-2">Zwrócone (ostatnie 100)</h2>
+        <div class="card bg-body shadow-sm border rounded-4 overflow-hidden">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0 small">
+                    <tbody>
+                        {% for row in returned_loans %}
+                            <tr>
+                                <td class="ps-3 ps-md-4">{% if row.url %}<a href="{{ row.url }}" class="text-body">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
+                                <td>{{ row.loan.borrower }}</td>
+                                <td>{{ row.loan.lent_on|date:"d.m.Y" }} → {{ row.loan.returned_on|date:"d.m.Y" }}</td>
+                                <td class="pe-3 pe-md-4 text-end">
+                                    <form method="POST" action="{% url 'loan_return' row.loan.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="btn btn-link btn-sm p-0" title="Cofnij zwrot">Cofnij zwrot</button>
+                                    </form>
+                                    <form method="POST" action="{% url 'loan_delete' row.loan.pk %}" class="d-inline ms-2" onsubmit="return confirm('Usunąć ten wpis z historii?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button type="submit" class="btn btn-link btn-sm p-0 text-danger" title="Usuń wpis"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td class="text-center text-muted py-4">Brak zwróconych wypożyczeń.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -282,6 +282,88 @@
     </div>
 
     <!-- =========================================
+         SEKCJA 1b: PŁATNOŚCI STAŁE I RATY W TYM MIESIĄCU
+         ========================================= -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 bg-body">
+        <div class="card-header bg-transparent border-0 pt-3 pb-2 px-3 px-md-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-5"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+                <div>
+                    <h3 class="h5 fw-bold mb-0">Opłaty stałe i raty — {{ month_name }} {{ current_year }}</h3>
+                    <span class="text-muted small">Tylko płatności, których termin wypada w tym miesiącu (z uwzględnieniem kwartalnych i rocznych)</span>
+                </div>
+            </div>
+            <a href="{% url 'budget_settings' %}?tab=recurring&year={{ current_year }}&month={{ current_month }}" class="btn btn-light border btn-sm rounded-pill px-3">
+                <i class="bi bi-gear me-1"></i> Zarządzaj
+            </a>
+        </div>
+        <div class="card-body p-0">
+            {% if recurring_items %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted text-uppercase">
+                            <tr>
+                                <th class="ps-3 ps-md-4 py-3">Płatność</th>
+                                <th class="py-3">Termin</th>
+                                <th class="py-3 text-end">Kwota</th>
+                                <th class="py-3">Raty</th>
+                                <th class="pe-3 pe-md-4 py-3 text-end">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in recurring_items %}
+                                <tr class="{% if item.is_paid %}bg-success-subtle bg-opacity-10{% endif %}">
+                                    <td class="ps-3 ps-md-4">
+                                        <div class="fw-bold text-body">{{ item.obj.title }}</div>
+                                        <div class="text-muted small">{{ item.obj.get_frequency_display }}{% if item.obj.account %} • {{ item.obj.account.name }}{% endif %}</div>
+                                    </td>
+                                    <td class="small">
+                                        {% if item.is_paid and item.paid_date %}zapłacono {{ item.paid_date|date:"d.m" }}{% else %}do {{ item.obj.due_day }}. dnia{% endif %}
+                                    </td>
+                                    <td class="text-end fw-bold text-danger">−{{ item.paid_amount|floatformat:2 }} zł</td>
+                                    <td class="small text-muted">
+                                        {% if item.remaining_installments is not None %}zostało {{ item.remaining_installments }}{% else %}bezterminowo{% endif %}
+                                    </td>
+                                    <td class="pe-3 pe-md-4 text-end">
+                                        <form method="POST" action="{% url 'recurring_payment_toggle_paid' item.obj.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="year" value="{{ current_year }}">
+                                            <input type="hidden" name="month" value="{{ current_month }}">
+                                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                            {% if item.is_paid %}
+                                                <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 py-1 fw-semibold shadow-none" title="Kliknij, aby cofnąć opłacenie (usunie też wydatek)">
+                                                    <i class="bi bi-check-circle-fill me-1"></i> Opłacone
+                                                </button>
+                                            {% else %}
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold shadow-none" title="Oznacz jako opłacone i dodaj wydatek">
+                                                    <i class="bi bi-circle me-1"></i> Do zapłaty
+                                                </button>
+                                            {% endif %}
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="2" class="ps-3 ps-md-4 py-3 fw-bold">RAZEM W TYM MIESIĄCU:</th>
+                                <th class="text-end py-3 fw-bold">{{ recurring_due_total|floatformat:2 }} zł</th>
+                                <th colspan="2" class="pe-3 pe-md-4 text-end py-3 text-muted small">
+                                    Opłacono: <strong class="text-body">{{ recurring_paid_total|floatformat:2 }} zł</strong> | Zostało: <strong class="text-body">{{ recurring_unpaid_total|floatformat:2 }} zł</strong>
+                                </th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-4 px-3 text-muted small">
+                    W tym miesiącu nie wypada żadna płatność stała. Dodasz je w <a href="{% url 'budget_settings' %}?tab=recurring">ustawieniach budżetu</a>.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- =========================================
          SEKCJA 2: 🔴 PLAN WYDATKÓW WG KATEGORII
          (KREDYTY, JEDZENIE, CHEMIA, AUTO, CZYSZ...)
          ========================================= -->
@@ -609,6 +691,7 @@
                             Ta pensja już <strong>wpłynęła</strong> w tym miesiącu na konto
                         </label>
                     </div>
+                    <p class="form-text mb-0">Gdy pensja wpłynie, na koncie docelowym automatycznie pojawi się transakcja przychodu.</p>
                 </div>
 
                 <div class="modal-footer border-0 pt-0">

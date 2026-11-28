@@ -245,6 +245,7 @@
             </div>
 
             <!-- Dodaj antyk -->
+            {% include 'library/partials/export_menu.html' with key='antique' %}
             <a href="{% url 'antique_create' %}" class="btn btn-success btn-sm px-3 py-2 rounded-pill fw-semibold d-flex align-items-center gap-1 shadow-sm text-decoration-none text-nowrap">
                 <i class="bi bi-plus-lg"></i> Dodaj antyk
             </a>
@@ -439,6 +440,8 @@
             </div>
         {% endfor %}
     </div>
+
+    {% include 'library/partials/pagination.html' %}
 
 </div>
 
