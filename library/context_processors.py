@@ -11,6 +11,11 @@ def navigation(request):
     if counts is None:
         counts = {c['key']: c['model'].objects.count() for c in COLLECTIONS}
         cache.set('nav_collection_counts', counts, 60)
+    active_loans = cache.get('nav_active_loans')
+    if active_loans is None:
+        from .models import Loan
+        active_loans = Loan.objects.filter(returned_on__isnull=True).count()
+        cache.set('nav_active_loans', active_loans, 60)
     nav = [
         {'key': c['key'], 'name': c['name'], 'icon': c['icon'], 'url': c['list_url'],
          'add_url': c['add_url'], 'path': c['path'], 'count': counts.get(c['key'], 0)}
@@ -21,4 +26,5 @@ def navigation(request):
         'nav_collections': nav,
         'active_collection': active['key'] if active else '',
         'nav_total_items': sum(counts.values()),
+        'nav_active_loans': active_loans,
     }

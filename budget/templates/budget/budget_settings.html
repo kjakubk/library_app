@@ -266,6 +266,7 @@
                                                 <div class="fw-bold text-body small">{{ item.obj.title }}</div>
                                                 <div class="text-muted" style="font-size: 0.72rem;">
                                                     Dzień: <strong>{{ item.obj.due_day }}</strong> • {{ item.obj.get_frequency_display }} • Konto: {{ item.obj.account.name|default:'—' }}
+                                                    {% if not item.obj.is_active %} • <span class="badge text-bg-secondary">nieaktywna</span>{% endif %}
                                                 </div>
                                             </div>
                                         </div>
@@ -273,6 +274,11 @@
                                             <span class="fw-bold text-body">{{ item.obj.amount|floatformat:2 }} PLN</span>
                                             
                                             <!-- Przycisk toggle opłacenia w tym miesiącu -->
+                                            {% if not item.is_due and not item.is_paid %}
+                                                <span class="badge rounded-pill bg-body-secondary text-muted fw-normal" style="font-size: 0.70rem;">
+                                                    {% if item.next_due %}Następna: {{ item.next_due|date:"m.Y" }}{% else %}Spłacona{% endif %}
+                                                </span>
+                                            {% else %}
                                             <form method="POST" action="{% url 'recurring_payment_toggle_paid' item.obj.id %}">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="year" value="{{ current_year }}">
@@ -288,6 +294,7 @@
                                                     </button>
                                                 {% endif %}
                                             </form>
+                                            {% endif %}
 
                                             <form method="POST" action="{% url 'recurring_payment_delete' item.obj.id %}">
                                                 {% csrf_token %}
@@ -298,6 +305,14 @@
                                         </div>
                                     </div>
 
+                                    {% if item.history %}
+                                        <div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1 align-items-center" style="font-size: 0.70rem;">
+                                            <span class="text-muted me-1"><i class="bi bi-clock-history me-1"></i>Ostatnio opłacone:</span>
+                                            {% for occ in item.history %}
+                                                <span class="badge rounded-pill bg-success-subtle text-success fw-normal" title="{{ occ.paid_date|date:'d.m.Y' }} — {{ occ.amount|floatformat:2 }} PLN">{{ occ.month|stringformat:"02d" }}.{{ occ.year }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
                                     {% if item.remaining_installments is not None %}
                                         <div class="mt-2 pt-2 border-top">
                                             <div class="d-flex align-items-center justify-content-between text-muted" style="font-size: 0.72rem;">

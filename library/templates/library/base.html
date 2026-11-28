@@ -54,6 +54,9 @@
                 <i class="bi {{ c.icon }}"></i> {{ c.name }} <span class="count">{{ c.count }}</span>
             </a>
         {% endfor %}
+        <a href="{% url 'loan_list' %}" class="nav-link-app {% if '/kolekcje/wypozyczenia/' in request.path %}active{% endif %}">
+            <i class="bi bi-person-up"></i> Wypożyczenia {% if nav_active_loans %}<span class="count">{{ nav_active_loans }}</span>{% endif %}
+        </a>
 
         <div class="nav-section">Finanse</div>
         <div class="acc-budget">
@@ -162,6 +165,7 @@
             {% for c in nav_collections %}
                 <a href="{% url c.url %}" class="sheet-tile acc-{{ c.key }}"><i class="bi {{ c.icon }}"></i>{{ c.name }}<span class="text-muted fw-normal">{{ c.count }}</span></a>
             {% endfor %}
+            <a href="{% url 'loan_list' %}" class="sheet-tile"><i class="bi bi-person-up"></i>Wypożyczenia<span class="text-muted fw-normal">{{ nav_active_loans }}</span></a>
         </div>
     </div>
 </div>

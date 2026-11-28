@@ -55,3 +55,7 @@ class PlannedIncomeAdmin(admin.ModelAdmin):
     search_fields = ('title', 'notes')
 
 
+
+from .models import RecurringPaymentOccurrence
+
+admin.site.register(RecurringPaymentOccurrence)

@@ -65,7 +65,7 @@
                         {% endif %}
 
                         <div class="row g-3 align-items-end">
-                            {% for field in form %}
+                            {% for field in form %}{% if field.name not in form.ownership_names %}
                                 <div class="col-12 {% if field.name in 'isbn title subtitle description authors categories image tags translators illustrators' %}col-md-12{% else %}col-md-6{% endif %} mb-2 position-relative">
                                     
                                     {% if field.field.widget.input_type == 'checkbox' %}
@@ -138,7 +138,8 @@
                                     {% endif %}
 
                                 </div>
-                            {% endfor %}
+                            {% endif %}{% endfor %}
+                            {% include 'library/partials/ownership_fields.html' %}
                         </div>
 
                         <hr class="my-4 border-secondary border-opacity-25">

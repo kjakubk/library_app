@@ -286,6 +286,7 @@
             </button>
             
             <!-- Dodaj grę -->
+            {% include 'library/partials/export_menu.html' with key='digital' %}
             <a href="{% url 'digital_game_create' %}" class="btn btn-success btn-sm px-3.5 py-2 rounded-pill fw-semibold d-flex align-items-center gap-1 shadow-sm text-decoration-none">
                 <i class="bi bi-plus-lg"></i> Dodaj grę
             </a>
@@ -519,6 +520,8 @@
             </div>
         {% endfor %}
     </div>
+
+    {% include 'library/partials/pagination.html' %}
 
 </div>
 

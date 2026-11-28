@@ -1,0 +1,70 @@
+{% if show %}
+<section class="card bg-body shadow-sm border rounded-4 mt-4 loan-panel" id="wypozyczenia">
+    <div class="card-body p-3 p-md-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-up me-1" aria-hidden="true"></i> Wypożyczenia</h2>
+            <a href="{% url 'loan_list' %}" class="small">Wszystkie wypożyczenia</a>
+        </div>
+
+        {% if obj.purchase_date or obj.purchase_place or obj.purchase_price or obj.storage_location %}
+            <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+                {% if obj.storage_location %}<span><i class="bi bi-geo-alt me-1"></i>{{ obj.storage_location }}</span>{% endif %}
+                {% if obj.purchase_date %}<span><i class="bi bi-calendar-event me-1"></i>kupione {{ obj.purchase_date|date:"d.m.Y" }}</span>{% endif %}
+                {% if obj.purchase_place %}<span><i class="bi bi-shop me-1"></i>{{ obj.purchase_place }}</span>{% endif %}
+                {% if obj.purchase_price is not None %}<span><i class="bi bi-cash me-1"></i>{{ obj.purchase_price|floatformat:2 }} zł</span>{% endif %}
+            </div>
+        {% endif %}
+
+        {% if active_loan %}
+            <div class="alert {% if active_loan.is_overdue %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <strong>Wypożyczone: {{ active_loan.borrower }}</strong>{% if active_loan.contact %} ({{ active_loan.contact }}){% endif %}
+                    <div class="small">od {{ active_loan.lent_on|date:"d.m.Y" }}{% if active_loan.due_on %} • zwrot do {{ active_loan.due_on|date:"d.m.Y" }}{% if active_loan.is_overdue %} — <strong>po terminie</strong>{% endif %}{% endif %}{% if active_loan.notes %} • {{ active_loan.notes }}{% endif %}</div>
+                </div>
+                <form method="POST" action="{% url 'loan_return' active_loan.pk %}" class="m-0">
+                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}#wypozyczenia">
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-box-arrow-in-down me-1"></i>Oznacz zwrot</button>
+                </form>
+            </div>
+        {% else %}
+            <form method="POST" action="{% url 'loan_create' collection.key obj.pk %}" class="row g-2 align-items-end">
+                <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}#wypozyczenia">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-muted mb-1" for="loan_borrower">Komu</label>
+                    <input type="text" name="borrower" id="loan_borrower" class="form-control form-control-sm" required maxlength="150" placeholder="np. Marek">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1" for="loan_lent_on">Od</label>
+                    <input type="date" name="lent_on" id="loan_lent_on" class="form-control form-control-sm" value="{% now 'Y-m-d' %}" required>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1" for="loan_due_on">Zwrot do</label>
+                    <input type="date" name="due_on" id="loan_due_on" class="form-control form-control-sm">
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-sm btn-primary rounded-pill"><i class="bi bi-person-up me-1"></i>Wypożycz</button>
+                </div>
+                <div class="col-12 col-md-6">
+                    <input type="text" name="contact" class="form-control form-control-sm" maxlength="150" placeholder="Kontakt (opcjonalnie)" aria-label="Kontakt">
+                </div>
+                <div class="col-12 col-md-6">
+                    <input type="text" name="notes" class="form-control form-control-sm" placeholder="Notatka (opcjonalnie)" aria-label="Notatka">
+                </div>
+            </form>
+        {% endif %}
+
+        {% if past_loans %}
+            <div class="mt-3 pt-3 border-top small">
+                <div class="text-muted mb-1">Historia:</div>
+                <ul class="list-unstyled mb-0">
+                    {% for l in past_loans %}
+                        <li>{{ l.borrower }} — {{ l.lent_on|date:"d.m.Y" }} → {{ l.returned_on|date:"d.m.Y" }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endif %}

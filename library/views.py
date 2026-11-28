@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from core.net_utils import safe_download_image, guess_image_extension
 from .forms import BookForm, VinylRecordForm, PorcelainForm, BoardGameForm, VideoGameForm, ConsoleHardwareForm, AntiqueForm, DigitalGameForm
+from .pagination import paginate
 from .models import BoardGame, Book, Porcelain, VideoGame, VinylRecord, ConsoleHardware, Antique, DigitalGame, CATEGORY_CHOICES
 from .book_services import (
     get_unified_book_data,
@@ -128,8 +129,10 @@ def porcelain_list(request):
     
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'name_stats': name_stats,
         'signature_stats': signature_stats,
         'condition_stats': condition_stats,
@@ -366,8 +369,10 @@ def vinyl_list(request):
 
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'artist_stats': artist_stats,
         'genre_stats': genre_stats,
         'total_collection_count': total_collection_count,
@@ -494,8 +499,10 @@ def video_game_list(request):
 
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'platform_stats': platform_stats,
         'genre_stats': genre_stats,
         'total_collection_count': total_collection_count,
@@ -624,8 +631,10 @@ def board_game_list(request):
 
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'category_stats': category_stats,
         'publisher_stats': publisher_stats,
         'total_collection_count': total_collection_count,
@@ -709,8 +718,10 @@ def book_list(request):
             Q(isbn__icontains=query)
         )
         
-    if selected_category:
-        books = books.filter(categories=selected_category)
+    if selected_category == '__none__':
+        books = books.filter(Q(categories__isnull=True) | Q(categories__exact='') | Q(categories__iexact='brak'))
+    elif selected_category:
+        books = books.filter(categories__icontains=selected_category)
         
     if selected_status == 'read':
         books = books.filter(read=True)
@@ -745,9 +756,17 @@ def book_list(request):
     top_category = category_stats[0]['category'] if category_stats else '—'
     top_author = author_stats[0]['author'] if author_stats else '—'
     total_count = books.count()
-    
+    page_obj = paginate(request, books)
+
+    # Gatunki do filtrów: pole „categories” może mieć kilka wartości po przecinku.
+    genre_filters = sorted({
+        part.strip()
+        for value in all_books.exclude(categories__isnull=True).exclude(categories__exact='').values_list('categories', flat=True).distinct()
+        for part in value.split(',') if part.strip() and part.strip().lower() != 'brak'
+    }, key=str.lower)
+
     alphabet_groups = {}
-    for book in books:
+    for book in page_obj:
         first_letter = book.title[0].upper() if book.title else '#'
         if first_letter not in alphabet_groups:
             alphabet_groups[first_letter] = []
@@ -757,7 +776,10 @@ def book_list(request):
 
     context = {
         'grouped_books': grouped_books,
-        'books': books,
+        'books': page_obj,
+        'page_obj': page_obj,
+        'genre_filters': genre_filters,
+        'search_query': query,
         'total_count': total_count,
         'total_collection_count': total_collection_count,
         'total_authors_count': total_authors_count,
@@ -1085,8 +1107,10 @@ def console_list(request):
     top_category = category_stats[0]['category'] if category_stats else '—'
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'query': query,
         'total_count': total_count,
         'total_collection_count': total_collection_count,
@@ -1206,8 +1230,10 @@ def antique_list(request):
     top_style = style_stats[0]['style'] if style_stats else '—'
     total_count = items.count()
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'query': query,
         'total_count': total_count,
         'total_collection_count': total_collection_count,
@@ -1325,8 +1351,10 @@ def digital_game_list(request):
         pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
         genre_stats.append({'genre': s['genre'], 'count': s['count'], 'pct': pct})
 
+    page_obj = paginate(request, items)
     context = {
-        'items': items,
+        'items': page_obj,
+        'page_obj': page_obj,
         'total_count': items.count(),
 
         # Dashboard stats

@@ -1,0 +1,43 @@
+{% load query_tags %}
+{% if page_obj %}
+<nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 small" aria-label="Stronicowanie">
+    <div class="text-muted">
+        {% if page_obj.paginator.count %}
+            Pozycje <strong class="text-body">{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> z <strong class="text-body">{{ page_obj.paginator.count }}</strong>
+        {% else %}
+            Brak pozycji
+        {% endif %}
+    </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+    <ul class="pagination pagination-sm mb-0">
+        {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="{% query_with page=page_obj.previous_page_number %}" aria-label="Poprzednia strona"><i class="bi bi-chevron-left"></i></a></li>
+        {% else %}
+            <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
+        {% endif %}
+        {% for n in page_obj.elided_range %}
+            {% if n == page_obj.paginator.ELLIPSIS %}
+                <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% elif n == page_obj.number %}
+                <li class="page-item active" aria-current="page"><span class="page-link">{{ n }}</span></li>
+            {% else %}
+                <li class="page-item"><a class="page-link" href="{% query_with page=n %}">{{ n }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="{% query_with page=page_obj.next_page_number %}" aria-label="Następna strona"><i class="bi bi-chevron-right"></i></a></li>
+        {% else %}
+            <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right"></i></span></li>
+        {% endif %}
+    </ul>
+    {% endif %}
+    <div class="d-flex align-items-center gap-2">
+        <span class="text-muted">Na stronie:</span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Liczba pozycji na stronie">
+            {% for n in page_obj.per_page_choices %}
+                <a href="{% query_with per_page=n %}" class="btn {% if n == page_obj.per_page %}btn-secondary{% else %}btn-outline-secondary{% endif %}">{{ n }}</a>
+            {% endfor %}
+        </div>
+    </div>
+</nav>
+{% endif %}

@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 from .models import Transaction, Account, Category, MonthlyBudget, RecurringPayment, PlannedExpense, PlannedIncome
 from decimal import Decimal
 
@@ -212,19 +213,8 @@ class RecurringPaymentForm(forms.ModelForm):
             today = timezone.now().date()
             self.fields['is_paid_this_month'].initial = self.instance.is_paid_in_month(today.year, today.month)
 
-    def save(self, commit=True):
-        instance = super().save(commit=False)
-        is_paid = self.cleaned_data.get('is_paid_this_month')
-        today = timezone.now().date()
-        if is_paid:
-            if not instance.is_paid_in_month(today.year, today.month):
-                instance.last_paid_date = today
-        else:
-            if instance.is_paid_in_month(today.year, today.month):
-                instance.last_paid_date = None
-        if commit:
-            instance.save()
-        return instance
+    # Opłacenie w bieżącym miesiącu obsługuje widok (budget.services.mark_recurring_paid),
+    # bo tworzy wpis w historii i transakcję wydatku.
 
 
 class PlannedExpenseForm(forms.ModelForm):
@@ -298,6 +288,7 @@ class PlannedIncomeForm(forms.ModelForm):
             'month',
             'target_account',
             'is_received',
+            'received_date',
             'notes',
         ]
         widgets = {
@@ -308,6 +299,7 @@ class PlannedIncomeForm(forms.ModelForm):
             'month': forms.Select(choices=[(i, f"{i:02d}") for i in range(1, 13)], attrs={'class': 'form-select rounded-3 shadow-none'}),
             'target_account': forms.Select(attrs={'class': 'form-select rounded-3 shadow-none'}),
             'is_received': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'received_date': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control rounded-3 shadow-none', 'type': 'date'}),
             'notes': forms.TextInput(attrs={'class': 'form-control rounded-3 shadow-none', 'placeholder': 'Opcjonalne uwagi...'}),
         }
 
@@ -315,6 +307,16 @@ class PlannedIncomeForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['target_account'].queryset = Account.objects.filter(is_active=True)
         self.fields['target_account'].required = False
+        self.fields['received_date'].required = False
+        self.fields['received_date'].help_text = 'Puste = dzisiaj. Z tą datą powstanie transakcja przychodu.'
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get('is_received'):
+            cleaned['received_date'] = None
+        elif not cleaned.get('received_date'):
+            cleaned['received_date'] = timezone.now().date()
+        return cleaned
 
 
 
