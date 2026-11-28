@@ -369,6 +369,18 @@
                                     <td colspan="5" class="text-center py-4 text-muted">Brak zdefiniowanych kategorii wydatków.</td>
                                 </tr>
                             {% endfor %}
+                            {% if uncategorized_spent > 0 %}
+                                <tr class="table-warning">
+                                    <td class="ps-3 ps-md-4">
+                                        <span class="fw-semibold">🏷️ Bez kategorii</span>
+                                        <a href="{% url 'transaction_list' %}?type=expense&year={{ current_year }}&month={{ current_month }}" class="small ms-1">przypisz →</a>
+                                    </td>
+                                    <td class="text-muted small">—</td>
+                                    <td class="text-end"><span class="fw-semibold text-body">{{ uncategorized_spent|floatformat:2 }} zł</span></td>
+                                    <td class="text-end text-muted small">—</td>
+                                    <td class="pe-3 pe-md-4"></td>
+                                </tr>
+                            {% endif %}
                         </tbody>
                         <tfoot class="table-light">
                             <tr>
@@ -376,7 +388,7 @@
                                 <th class="py-3 fw-bold text-danger fs-5">{{ total_planned_expense|floatformat:2 }} zł</th>
                                 <th class="text-end py-3 fw-bold text-body fs-6">{{ total_actual_spent|floatformat:2 }} zł</th>
                                 <th class="text-end py-3 fw-bold {% if total_planned_expense >= total_actual_spent %}text-success{% else %}text-danger{% endif %} fs-6">
-                                    {% if total_planned_expense >= total_actual_spent %}+{% endif %}{{ total_planned_expense|add:"0"|floatformat:2 }} zł
+                                    {% if total_planned_expense >= total_actual_spent %}+{% endif %}{{ budget_remaining|floatformat:2 }} zł
                                 </th>
                                 <th class="pe-3 pe-md-4 py-3"></th>
                             </tr>

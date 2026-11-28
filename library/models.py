@@ -454,6 +454,9 @@ class Antique(models.Model):
             models.Index(fields=['-created_at']),
         ]
 
+    def __str__(self):
+        return f"{self.name} ({self.material})" if self.material else self.name
+
 # ==========================================
 # 8. GRY CYFROWE
 # ==========================================

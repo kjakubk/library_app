@@ -47,7 +47,6 @@ urlpatterns = [
     path('ksiazki/<int:pk>/', views.book_detail, name='book_detail'),
     path('ksiazki/<int:pk>/edytuj/', views.book_edit, name='book_edit'),
     path('ksiazki/<int:pk>/usun/', views.book_delete, name='book_delete'),
-    path('ksiazki/<int:pk>/delete/', views.book_delete),
     path('ksiazki/<int:pk>/postep/', views.book_update_progress, name='book_update_progress'),
     path('ksiazki/<int:pk>/toggle-read/', views.toggle_book_read, name='toggle_book_read'),
 

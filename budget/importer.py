@@ -46,6 +46,29 @@ CATEGORY_KEYWORD_RULES = [
 ]
 
 
+def _with_word_boundaries(pattern):
+    """
+    Dodaje granice słów do każdej frazy w regule, żeby np. 'bar' nie łapał 'Barbara',
+    a 'plus' nie łapał 'Displus'. Krótkie frazy (<= 5 znaków) muszą być całym słowem,
+    dłuższe tylko początkiem słowa (żeby 'ubezpieczen' dalej łapało 'ubezpieczenie').
+    """
+    inner = pattern.strip()
+    if inner.startswith('(') and inner.endswith(')'):
+        inner = inner[1:-1]
+    parts = []
+    for token in inner.split('|'):
+        plain_len = len(token.replace('\\', ''))
+        suffix = r'(?!\w)' if plain_len <= 5 else ''
+        parts.append(rf'(?<!\w){token}{suffix}')
+    return re.compile('(' + '|'.join(parts) + ')', re.IGNORECASE)
+
+
+COMPILED_KEYWORD_RULES = [
+    (_with_word_boundaries(pattern), cat_name, c_type)
+    for pattern, cat_name, c_type in CATEGORY_KEYWORD_RULES
+]
+
+
 def clean_amount_str(raw_val):
     if not raw_val:
         return Decimal('0.00')
@@ -82,16 +105,30 @@ def parse_date_str(raw_val):
     return timezone.now().date()
 
 
-def match_category(title, transaction_type):
+def _find_category(categories, name_fragment, transaction_type):
+    fragment = name_fragment.lower()
+    for cat in categories:
+        if cat.category_type == transaction_type and fragment in cat.name.lower():
+            return cat
+    return None
+
+
+def match_category(title, transaction_type, categories=None):
+    """
+    Dopasowuje kategorię po słowach kluczowych w tytule.
+    `categories` — opcjonalna, wcześniej wczytana lista kategorii (unika zapytania do bazy dla każdego wiersza).
+    """
+    if categories is None:
+        categories = list(Category.objects.all())
     lower_title = title.lower()
-    for pattern, cat_name, c_type in CATEGORY_KEYWORD_RULES:
-        if c_type == transaction_type and re.search(pattern, lower_title):
-            cat = Category.objects.filter(name__icontains=cat_name.split(' ')[0], category_type=transaction_type).first()
+    for regex, cat_name, c_type in COMPILED_KEYWORD_RULES:
+        if c_type == transaction_type and regex.search(lower_title):
+            cat = _find_category(categories, cat_name.split(' ')[0], transaction_type)
             if cat:
                 return cat
-            
+
     default_name = 'Inne wydatki' if transaction_type == 'expense' else 'Inne przychody'
-    return Category.objects.filter(name__icontains=default_name, category_type=transaction_type).first()
+    return _find_category(categories, default_name, transaction_type)
 
 
 def decode_csv_content(file_bytes):
@@ -189,6 +226,7 @@ def parse_bank_csv(file_bytes, account):
         Transaction.objects.filter(account=account).values_list('date', 'amount', 'transaction_type')
     )
     existing_counts = Counter(existing_txs_list)
+    all_categories = list(Category.objects.all())
 
     for row_idx, row in enumerate(reader):
         if not row:
@@ -240,7 +278,7 @@ def parse_bank_csv(file_bytes, account):
             t_type = 'income'
             amount = abs(raw_amount)
 
-        category = match_category(full_title, t_type)
+        category = match_category(full_title, t_type, all_categories)
 
         # Precyzyjne wykrywanie duplikatu (metoda puli)
         tx_key = (tx_date, amount, t_type)

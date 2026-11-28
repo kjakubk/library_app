@@ -1,32 +1,50 @@
-import csv
 import json
-import ssl
-import io
-import re
-import urllib.request
+
 import requests
 
 from django.db.models import Q, Count
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
-from django.core.paginator import Paginator
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-from .forms import BookForm, CSVImportForm, VinylRecordForm, PorcelainForm, BoardGameForm, VideoGameForm, ConsoleHardwareForm, AntiqueForm, DigitalGameForm
+from core.net_utils import safe_download_image, guess_image_extension
+from .forms import BookForm, VinylRecordForm, PorcelainForm, BoardGameForm, VideoGameForm, ConsoleHardwareForm, AntiqueForm, DigitalGameForm
 from .models import BoardGame, Book, Porcelain, VideoGame, VinylRecord, ConsoleHardware, Antique, DigitalGame, CATEGORY_CHOICES
 from .book_services import (
-    get_unified_book_data, 
-    download_and_save_book_cover, 
+    get_unified_book_data,
+    download_and_save_book_cover,
     find_best_cover_for_book,
-    find_cover_in_google_books,
-    find_cover_in_openlibrary_cdn,
-    find_cover_in_openlibrary_search,
-    find_cover_in_wolne_lektury,
-    get_all_isbn_variants
 )
+
+
+def _safe_filename(text, fallback='image'):
+    name = ''.join(c for c in (text or '') if c.isalnum() or c in '-_')[:50]
+    return name or fallback
+
+
+def _attach_remote_image(field_file, url, base_name, headers=None):
+    """Pobiera obraz bezpiecznie (ochrona SSRF) i zapisuje go w polu ImageField bez zapisu modelu."""
+    data = safe_download_image(url, headers=headers)
+    if not data:
+        return False
+    ext = guess_image_extension(data)
+    field_file.save(f'{_safe_filename(base_name)}.{ext}', ContentFile(data), save=False)
+    return True
+
+
+PORCELAIN_IMAGE_FIELDS = ['signature_image', 'image_1', 'image_2', 'image_3']
+
+
+def _porcelain_file_in_use(file_name, exclude_pk):
+    """Sprawdza, czy plik zdjęcia jest współdzielony z innym elementem (np. po klonowaniu)."""
+    q = Q()
+    for f in PORCELAIN_IMAGE_FIELDS:
+        q |= Q(**{f: file_name})
+    return Porcelain.objects.filter(q).exclude(pk=exclude_pk).exists()
 
 
 # ==========================================
@@ -98,7 +116,11 @@ def porcelain_list(request):
     signature_stats = [{'signature': s['signature'], 'count': s['count'], 'pct': round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0} for s in raw_sig_stats]
 
     top_signature = signature_stats[0]['signature'] if signature_stats else '—'
-    top_style = available_styles[0] if available_styles else '—'
+    top_style_row = (
+        Porcelain.objects.exclude(style__isnull=True).exclude(style__exact='')
+        .values('style').annotate(count=Count('id')).order_by('-count').first()
+    )
+    top_style = top_style_row['style'] if top_style_row else '—'
 
     sets_count = min(cups_count, saucers_count)
 
@@ -231,16 +253,21 @@ def porcelain_duplicate(request, pk):
 def porcelain_edit(request, pk):
     """Edycja elementu porcelany z opcją usuwania pojedynczych zdjęć i szybkiego powielania."""
     item = get_object_or_404(Porcelain, pk=pk)
-    
-    delete_img_field = request.GET.get('delete_img')
-    if delete_img_field in ['signature_image', 'image_1', 'image_2', 'image_3']:
+
+    # Usuwanie pojedynczego zdjęcia — tylko przez POST (przycisk w formularzu).
+    delete_img_field = request.POST.get('delete_img') if request.method == 'POST' else None
+    if delete_img_field in PORCELAIN_IMAGE_FIELDS:
         image_field = getattr(item, delete_img_field, None)
         if image_field:
-            image_field.delete(save=False)
+            file_name = image_field.name
+            # Kopie utworzone przez klonowanie współdzielą pliki — kasujemy plik z dysku
+            # tylko wtedy, gdy nie używa go żaden inny element.
+            if not _porcelain_file_in_use(file_name, item.pk):
+                image_field.delete(save=False)
             setattr(item, delete_img_field, None)
             item.save()
             messages.success(request, 'Zdjęcie zostało pomyślnie usunięte.')
-            return redirect('porcelain_edit', pk=item.pk)
+        return redirect('porcelain_edit', pk=item.pk)
 
     if request.method == 'POST':
         form = PorcelainForm(request.POST, request.FILES, instance=item)
@@ -418,8 +445,7 @@ def video_game_list(request):
     if query:
         items = items.filter(
             Q(title__icontains=query) |
-            Q(developer__icontains=query) |
-            Q(publisher__icontains=query) |
+            Q(platform__icontains=query) |
             Q(genre__icontains=query)
         )
 
@@ -801,15 +827,17 @@ def book_edit(request, pk):
         
         if form.is_valid():
             book = form.save()
-            
-            if image_url and not request.FILES.get('image'):
+
+            current_url = book.image.url if book.image else ''
+            if image_url.startswith(('http://', 'https://')) and image_url != current_url and not request.FILES.get('image'):
                 download_and_save_book_cover(book, image_url)
-            
+
             messages.success(request, 'Zaktualizowano dane książki.')
             return redirect('book_detail', pk=book.pk)
     else:
         form = BookForm(instance=book)
-        image_url = book.image.url if book.image else ''
+        # Pole cover_url służy tylko do NOWEJ okładki z API — istniejąca jest pokazywana z form.instance.image
+        image_url = ''
     
     return render(request, 'library/book_form.html', {'form': form, 'cover_url': image_url, 'book': book})
 
@@ -865,16 +893,22 @@ def fetch_book_data(request, isbn):
     return JsonResponse({'error': 'Nie znaleziono książki w bazach zewnętrznych.'}, status=404)
 
 
+FIX_COVERS_BATCH_SIZE = 25
+
+
 @login_required
+@require_POST
 def fix_missing_covers(request):
     """
-    Automatycznie skanuje wszystkie książki w bazie bez okładki
-    i pobiera je kaskadowo z Open Library CDN, Open Library Search, Google Books Hi-Res oraz Wolnych Lektur.
+    Skanuje książki bez okładki i pobiera je kaskadowo z Open Library CDN, Open Library Search,
+    Google Books Hi-Res oraz Wolnych Lektur. Przetwarza maksymalnie FIX_COVERS_BATCH_SIZE książek
+    na jedno uruchomienie, żeby nie przekroczyć limitu czasu żądania na serwerze.
     """
     books_without_covers = Book.objects.filter(Q(image='') | Q(image__isnull=True))
+    remaining_total = books_without_covers.count()
     fixed_count = 0
-    
-    for book in books_without_covers:
+
+    for book in books_without_covers[:FIX_COVERS_BATCH_SIZE]:
         cover_url = find_best_cover_for_book(
             isbn=book.isbn, 
             title=book.title, 
@@ -885,11 +919,16 @@ def fix_missing_covers(request):
             if saved:
                 fixed_count += 1
 
-    messages.success(request, f"Proces zakończony! Zaktualizowano okładki dla {fixed_count} książek.")
+    left = max(0, remaining_total - FIX_COVERS_BATCH_SIZE)
+    msg = f"Zaktualizowano okładki dla {fixed_count} książek."
+    if left:
+        msg += f" Do sprawdzenia zostało jeszcze {left} — uruchom ponownie, aby kontynuować."
+    messages.success(request, msg)
     return redirect('book_list')
 
 
 @login_required
+@require_POST
 def fix_all_covers(request):
     """Alias do fix_missing_covers."""
     return fix_missing_covers(request)
@@ -1213,6 +1252,7 @@ def antique_delete(request, pk):
 # 8. GRY CYFROWE
 # ==========================================
 
+@login_required
 def digital_game_list(request):
     query = request.GET.get('q', '').strip()
     sort_by = request.GET.get('sort', 'title')
@@ -1286,27 +1326,25 @@ def digital_game_list(request):
 
         'platforms': available_platforms,
         'genres': available_genres,
+        'available_platforms': available_platforms,
+        'available_genres': available_genres,
+        'selected_platform': selected_platform,
+        'selected_genre': selected_genre,
+        'query': query,
         'current_sort': sort_by,
         'active_kolekcje': True
     }
     return render(request, 'library/digital_game_list.html', context)
 
+@login_required
 def digital_game_create(request):
     if request.method == 'POST':
         form = DigitalGameForm(request.POST, request.FILES)
         if form.is_valid():
             game = form.save(commit=False)
-            remote_cover_url = request.POST.get('remote_cover_url')
+            remote_cover_url = (request.POST.get('remote_cover_url') or '').strip()
             if remote_cover_url and not request.FILES.get('cover_image'):
-                try:
-                    resp = requests.get(remote_cover_url, timeout=10)
-                    if resp.status_code == 200:
-                        file_name = remote_cover_url.split('/')[-1].split('?')[0]
-                        if not file_name or '.' not in file_name:
-                            file_name = 'cover.jpg'
-                        game.cover_image.save(file_name, ContentFile(resp.content), save=False)
-                except Exception as e:
-                    pass
+                _attach_remote_image(game.cover_image, remote_cover_url, f'cover_{game.title}')
             game.save()
             messages.success(request, 'Dodano grę cyfrową!')
             return redirect('digital_game_list')
@@ -1319,23 +1357,16 @@ def digital_game_create(request):
         'active_kolekcje': True
     })
 
+@login_required
 def digital_game_edit(request, pk):
     item = get_object_or_404(DigitalGame, pk=pk)
     if request.method == 'POST':
         form = DigitalGameForm(request.POST, request.FILES, instance=item)
         if form.is_valid():
             game = form.save(commit=False)
-            remote_cover_url = request.POST.get('remote_cover_url')
+            remote_cover_url = (request.POST.get('remote_cover_url') or '').strip()
             if remote_cover_url and not request.FILES.get('cover_image'):
-                try:
-                    resp = requests.get(remote_cover_url, timeout=10)
-                    if resp.status_code == 200:
-                        file_name = remote_cover_url.split('/')[-1].split('?')[0]
-                        if not file_name or '.' not in file_name:
-                            file_name = 'cover.jpg'
-                        game.cover_image.save(file_name, ContentFile(resp.content), save=False)
-                except Exception as e:
-                    pass
+                _attach_remote_image(game.cover_image, remote_cover_url, f'cover_{game.title}')
             game.save()
             messages.success(request, 'Zaktualizowano grę!')
             return redirect('digital_game_list')
@@ -1349,6 +1380,7 @@ def digital_game_edit(request, pk):
         'active_kolekcje': True
     })
 
+@login_required
 def digital_game_delete(request, pk):
     item = get_object_or_404(DigitalGame, pk=pk)
     if request.method == 'POST':
@@ -1360,9 +1392,8 @@ def digital_game_delete(request, pk):
 # =======================================================
 # STEAM MASS IMPORT
 # =======================================================
-import json
-from django.views.decorators.csrf import csrf_exempt
 
+@login_required
 def steam_fetch_games(request):
     steam_id = request.GET.get('steam_id', '').strip()
     api_key = request.GET.get('api_key', '').strip()
@@ -1373,7 +1404,7 @@ def steam_fetch_games(request):
     is_steam_id64 = steam_id.isdigit() and len(steam_id) == 17 and steam_id.startswith('7656')
     
     if not is_steam_id64:
-        vanity_url = f'http://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key={api_key}&vanityurl={steam_id}'
+        vanity_url = f'https://api.steampowered.com/ISteamUser/ResolveVanityURL/v0001/?key={api_key}&vanityurl={steam_id}'
         try:
             r = requests.get(vanity_url, timeout=10)
             if r.status_code != 200:
@@ -1386,7 +1417,7 @@ def steam_fetch_games(request):
         except Exception as e:
             return JsonResponse({'error': f'Błąd przy sprawdzaniu nazwy: {str(e)}'}, status=500)
             
-    owned_games_url = f'http://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={api_key}&steamid={steam_id}&include_appinfo=1&include_played_free_games=1'
+    owned_games_url = f'https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={api_key}&steamid={steam_id}&include_appinfo=1&include_played_free_games=1'
     try:
         r = requests.get(owned_games_url, timeout=15)
         if r.status_code != 200:
@@ -1410,7 +1441,8 @@ def steam_fetch_games(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
 
-@csrf_exempt
+@login_required
+@require_POST
 def steam_import_game(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST only'}, status=400)
@@ -1431,18 +1463,10 @@ def steam_import_game(request):
             is_finished=False
         )
         
-        cover_url = f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg'
-        try:
-            resp = requests.get(cover_url, timeout=10)
-            if resp.status_code == 200:
-                game.cover_image.save(f'steam_{appid}.jpg', ContentFile(resp.content), save=False)
-            else:
-                header_url = f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg'
-                resp2 = requests.get(header_url, timeout=10)
-                if resp2.status_code == 200:
-                    game.cover_image.save(f'steam_{appid}_header.jpg', ContentFile(resp2.content), save=False)
-        except Exception:
-            pass
+        appid = _safe_filename(str(appid), 'app')
+        base = f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}'
+        if not _attach_remote_image(game.cover_image, f'{base}/library_600x900.jpg', f'steam_{appid}'):
+            _attach_remote_image(game.cover_image, f'{base}/header.jpg', f'steam_{appid}_header')
             
         game.save()
         return JsonResponse({'status': 'ok'})
@@ -1450,7 +1474,8 @@ def steam_import_game(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-@csrf_exempt
+@login_required
+@require_POST
 def heroic_import(request):
     """Import gier Epic Games lub GOG z pliku JSON z Heroic Games Launcher."""
     if request.method != 'POST':
@@ -1479,24 +1504,11 @@ def heroic_import(request):
         )
 
         if cover_url:
-            try:
-                headers = {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-                    'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-                    'Accept-Language': 'en-US,en;q=0.9,pl;q=0.8',
-                    'Referer': 'https://store.epicgames.com/' if platform == 'Epic Games' else 'https://www.gog.com/',
-                }
-                resp = requests.get(cover_url, timeout=15, headers=headers, allow_redirects=True)
-                if resp.status_code == 200 and len(resp.content) > 500:
-                    safe_name = ''.join(c for c in app_name if c.isalnum() or c in '-_')[:50]
-                    if not safe_name:
-                        safe_name = ''.join(c for c in title if c.isalnum() or c in '-_')[:50]
-                    prefix = 'epic' if platform == 'Epic Games' else 'gog'
-                    content_type = resp.headers.get('Content-Type', 'image/jpeg')
-                    ext = 'png' if ('png' in content_type or cover_url.lower().endswith('.png')) else 'jpg'
-                    game.cover_image.save(f'{prefix}_{safe_name}.{ext}', ContentFile(resp.content), save=False)
-            except Exception as img_err:
-                pass
+            prefix = 'epic' if platform == 'Epic Games' else 'gog'
+            referer = 'https://store.epicgames.com/' if platform == 'Epic Games' else 'https://www.gog.com/'
+            safe_name = _safe_filename(app_name) if app_name else _safe_filename(title)
+            _attach_remote_image(game.cover_image, cover_url, f'{prefix}_{safe_name}',
+                                 headers={'Referer': referer, 'Accept-Language': 'en-US,en;q=0.9,pl;q=0.8'})
 
         game.save()
         return JsonResponse({'status': 'ok'})
@@ -1504,7 +1516,8 @@ def heroic_import(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-@csrf_exempt
+@login_required
+@require_POST
 def digital_game_bulk_delete(request):
     """Masowe usuwanie gier cyfrowych po liście ID."""
     if request.method != 'POST':
@@ -1521,7 +1534,8 @@ def digital_game_bulk_delete(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-@csrf_exempt
+@login_required
+@require_POST
 def libib_import_game(request):
     """Import pojedynczej gry z Libib (HTML scraper) do VideoGame lub DigitalGame."""
     if request.method != 'POST':
@@ -1561,22 +1575,8 @@ def libib_import_game(request):
 
         # Pobieranie okładki
         if cover_url and cover_url.startswith('http'):
-            try:
-                headers = {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-                    'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-                    'Referer': 'https://www.libib.com/',
-                }
-                resp = requests.get(cover_url, timeout=15, headers=headers, allow_redirects=True)
-                if resp.status_code == 200 and len(resp.content) > 500:
-                    safe_name = ''.join(c for c in clean_title if c.isalnum() or c in '-_')[:50]
-                    if not safe_name:
-                        safe_name = 'game'
-                    content_type = resp.headers.get('Content-Type', 'image/jpeg')
-                    ext = 'png' if ('png' in content_type or cover_url.lower().endswith('.png')) else 'jpg'
-                    game.cover_image.save(f'libib_{safe_name}.{ext}', ContentFile(resp.content), save=False)
-            except Exception:
-                pass
+            _attach_remote_image(game.cover_image, cover_url, f'libib_{_safe_filename(clean_title, "game")}',
+                                 headers={'Referer': 'https://www.libib.com/'})
 
         game.save()
         return JsonResponse({'status': 'ok'})
@@ -1584,7 +1584,8 @@ def libib_import_game(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-@csrf_exempt
+@login_required
+@require_POST
 def video_game_bulk_delete(request):
     """Masowe usuwanie fizycznych gier wideo po liście ID."""
     if request.method != 'POST':

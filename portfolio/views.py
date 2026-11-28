@@ -7,13 +7,14 @@ from datetime import datetime
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login, logout, authenticate
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.conf import settings
 from django.core.management import call_command
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from .models import Photo, Album, Experience, CVProfile
+from core.net_utils import safe_next_url
 from .forms import PhotoForm, PhotoEditForm, AlbumForm, LoginForm, UserAdminCreateForm, UserAdminPasswordChangeForm
 
 from library.models import Book, Porcelain, VinylRecord, VideoGame, BoardGame, ConsoleHardware, Antique, DigitalGame
@@ -344,8 +345,7 @@ def login_view(request):
             # Pomyślne logowanie
             login(request, user)
             messages.success(request, f'Witaj w Data Hubie, {user.username}!')
-            next_url = request.GET.get('next') or 'home'
-            return redirect(next_url)
+            return redirect(safe_next_url(request, 'home'))
         else:
             messages.error(request, 'Niepoprawna nazwa użytkownika lub hasło.')
     else:
@@ -366,7 +366,15 @@ def logout_view(request):
 # ZARZĄDZANIE UŻYTKOWNIKAMI Z POZIOMU PANELU
 # ==========================================
 
+def _is_superuser(user):
+    return user.is_authenticated and user.is_superuser
+
+
+superuser_required = user_passes_test(_is_superuser, login_url='home')
+
+
 @login_required
+@superuser_required
 def user_list_view(request):
     """Lista wszystkich użytkowników w systemie z możliwością zarządzania."""
     users = User.objects.all().order_by('-is_superuser', '-date_joined')
@@ -374,6 +382,7 @@ def user_list_view(request):
 
 
 @login_required
+@superuser_required
 def user_create_view(request):
     """Dodawanie nowego użytkownika z poziomu panelu po zalogowaniu."""
     if request.method == 'POST':
@@ -407,6 +416,7 @@ def user_create_view(request):
 
 
 @login_required
+@superuser_required
 def user_delete_view(request, pk):
     """Usuwanie użytkownika z poziomu panelu."""
     user_to_delete = get_object_or_404(User, pk=pk)
@@ -426,19 +436,24 @@ def user_delete_view(request, pk):
 
 
 @login_required
+@superuser_required
 def user_change_password_view(request, pk):
     """Zmiana hasła dla wskazanego użytkownika z panelu."""
     target_user = get_object_or_404(User, pk=pk)
     if request.method == 'POST':
-        form = UserAdminPasswordChangeForm(request.POST)
+        form = UserAdminPasswordChangeForm(request.POST, user=target_user)
         if form.is_valid():
             new_pass = form.cleaned_data['new_password']
             target_user.set_password(new_pass)
             target_user.save()
+            if target_user.pk == request.user.pk:
+                # Zmiana własnego hasła nie wylogowuje bieżącej sesji
+                from django.contrib.auth import update_session_auth_hash
+                update_session_auth_hash(request, target_user)
             messages.success(request, f'Pomyślnie zmieniono hasło dla użytkownika „{target_user.username}”.')
             return redirect('user_list')
     else:
-        form = UserAdminPasswordChangeForm()
+        form = UserAdminPasswordChangeForm(user=target_user)
 
     return render(request, 'portfolio/user_password_form.html', {'form': form, 'target_user': target_user})
 
@@ -450,7 +465,10 @@ def download_backup_zip(request):
         messages.error(request, 'Tylko administrator może pobrać kopię zapasową bazy danych!')
         return redirect('home')
 
-    zip_buffer = io.BytesIO()
+    # Archiwum budujemy w pliku tymczasowym (a nie w RAM), żeby duży folder media/ nie zapchał pamięci serwera
+    import tempfile
+    from django.http import FileResponse
+    zip_buffer = tempfile.TemporaryFile()
     now_str = datetime.now().strftime('%Y%m%d_%H%M%S')
 
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
@@ -464,7 +482,7 @@ def download_backup_zip(request):
             json_dump_buffer = io.StringIO()
             call_command(
                 'dumpdata',
-                'library', 'portfolio', 'auth.User',
+                'library', 'portfolio', 'budget', 'auth.User',
                 '--natural-foreign',
                 '--natural-primary',
                 stdout=json_dump_buffer
@@ -498,9 +516,12 @@ Jak przywrócić w razie potrzeby:
         zip_file.writestr('MANIFEST_BACKUP.txt', manifest_content.encode('utf-8'))
 
     zip_buffer.seek(0)
-    response = HttpResponse(zip_buffer.getvalue(), content_type='application/zip')
-    response['Content-Disposition'] = f'attachment; filename="kolekcja_backup_{now_str}.zip"'
-    return response
+    return FileResponse(
+        zip_buffer,
+        as_attachment=True,
+        filename=f'kolekcja_backup_{now_str}.zip',
+        content_type='application/zip',
+    )
 
 
 # ==========================================

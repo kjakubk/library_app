@@ -6,6 +6,8 @@ import urllib.request
 import urllib.parse
 from django.core.files.base import ContentFile
 
+from core.net_utils import safe_download_image
+
 
 # ==========================================
 # 1. NARZĘDZIA POMOCNICZE ISBN I CZYSZCZENIA DANYCH
@@ -110,11 +112,8 @@ def clean_bn_author(author_raw):
 # ==========================================
 
 def get_ssl_context():
-    """Tworzy bezpieczny kontekst SSL dla zapytań HTTP."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    return ctx
+    """Tworzy kontekst SSL z pełną weryfikacją certyfikatów i nazwy hosta."""
+    return ssl.create_default_context()
 
 
 def get_headers():
@@ -405,7 +404,7 @@ def get_unified_book_data(isbn_raw):
                         result['description'] = v_info.get('description', '').strip()
                     if not result['categories'] and v_info.get('categories'):
                         result['categories'] = ', '.join(v_info['categories'])
-                    if not result['language'] and v_info.get('language'):
+                    if 'Biblioteka Narodowa' not in result['sources_used'] and v_info.get('language'):
                         result['language'] = v_info.get('language', '').upper()
 
                     result['sources_used'].append('Google Books')
@@ -460,18 +459,15 @@ def download_and_save_book_cover(book_instance, image_url):
     if image_url.startswith('http://'):
         image_url = image_url.replace('http://', 'https://', 1)
 
-    ctx = get_ssl_context()
-    headers = get_headers()
+    # Bezpieczne pobieranie: tylko publiczne adresy, limit rozmiaru, weryfikacja że to obraz
+    data = safe_download_image(image_url, timeout=8)
+    if not data or len(data) <= 800:
+        return False
+
     try:
-        req = urllib.request.Request(image_url, headers=headers)
-        with urllib.request.urlopen(req, context=ctx, timeout=5) as response:
-            if response.status == 200:
-                data = response.read()
-                if len(data) > 800:
-                    file_name = f"cover_{book_instance.isbn or book_instance.pk or 'book'}.jpg"
-                    book_instance.image.save(file_name, ContentFile(data), save=True)
-                    return True
+        file_name = f"cover_{book_instance.isbn or book_instance.pk or 'book'}.jpg"
+        book_instance.image.save(file_name, ContentFile(data), save=True)
+        return True
     except Exception as e:
         print(f"Błąd zapisu okładki dla {book_instance}: {e}")
-
-    return False
+        return False
