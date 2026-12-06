@@ -28,7 +28,7 @@ def write_backup_zip(fileobj, generated_by='system'):
 
         try:
             buf = io.StringIO()
-            call_command('dumpdata', 'library', 'portfolio', 'budget', 'auth.User',
+            call_command('dumpdata', 'library', 'portfolio', 'auth.User',
                          '--natural-foreign', '--natural-primary', stdout=buf)
             zf.writestr('database_dump.json', buf.getvalue().encode('utf-8'))
         except Exception as exc:

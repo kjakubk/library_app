@@ -50,7 +50,6 @@
     --c-boardgame: #b0532d;
     --c-console: #4a5a68;
     --c-antique: #7a5a33;
-    --c-budget: #1f6f78;
     --c-gallery: #5b6b3a;
 
     --shadow-sm: 0 1px 2px rgba(60, 45, 20, .06), 0 1px 1px rgba(60, 45, 20, .04);
@@ -88,7 +87,6 @@
     --c-boardgame: #e59a78;
     --c-console: #a6b4c0;
     --c-antique: #cfab7c;
-    --c-budget: #7cc4cb;
     --c-gallery: #b5c487;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
@@ -188,8 +186,7 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4, .display-1, .display-2, .display-3, .display
 h5, .h5 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.005em; }
 h6, .h6 { font-family: var(--font-body); font-weight: 650; }
 
-.num, .font-monospace, td.text-end, th.text-end, .budget-mode td, .budget-mode th,
-.budget-mode .fs-5, .budget-mode .fs-4, .budget-mode .fs-3, .budget-mode .fw-bold {
+.num, .font-monospace, td.text-end, th.text-end {
     font-variant-numeric: tabular-nums;
 }
 .font-monospace { font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace !important; }
@@ -398,7 +395,6 @@ img.rounded, img.rounded-3, img.rounded-4, .object-fit-cover.rounded { border-ra
 .acc-boardgame { --accent: var(--c-boardgame); }
 .acc-console { --accent: var(--c-console); }
 .acc-antique { --accent: var(--c-antique); }
-.acc-budget { --accent: var(--c-budget); }
 .acc-gallery { --accent: var(--c-gallery); }
 
 /* ---------- Główna kolumna ---------- */
@@ -607,28 +603,6 @@ td .catalog-no { margin-bottom: .1rem; }
 img[loading="lazy"] { background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%); background-size: 300% 100%; animation: shimmer 1.4s infinite linear; }
 img[loading="lazy"].loaded { animation: none; background: none; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-
-/* ==========================================================================
-   BUDŻET — tryb gęsty i czytelny
-   ========================================================================== */
-.budget-mode { --accent: var(--c-budget); }
-.budget-mode .card { border-radius: var(--r-lg); }
-.budget-mode .table td, .budget-mode .table th { padding-top: .5rem; padding-bottom: .5rem; }
-.budget-mode .table { font-size: .9rem; }
-.budget-mode .text-success { color: var(--ok) !important; }
-/* Duże kwoty w budżecie: krój bezszeryfowy, cyfry tabelaryczne, kolor tylko dla salda i przekroczeń */
-.budget-mode .h3, .budget-mode .h4, .budget-mode .fs-5.fw-bold, .budget-mode .fs-4.fw-bold, .budget-mode .display-6 {
-    font-family: var(--font-body) !important; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
-}
-.budget-mode .h3:not(.keep-color), .budget-mode th.fs-5:not(.keep-color) { color: var(--ink) !important; }
-.budget-mode .h3 .fs-6 { font-weight: 500; }
-.budget-mode .text-danger { color: var(--bad) !important; }
-.budget-mode .text-primary { color: var(--ink) !important; }
-.budget-mode .bg-primary:not(.progress-bar) { background-color: var(--surface-2) !important; color: var(--ink) !important; }
-.budget-mode .bg-primary.bg-opacity-10, .budget-mode .bg-success.bg-opacity-10, .budget-mode .bg-info.bg-opacity-10, .budget-mode .bg-warning.bg-opacity-10 { background-color: var(--surface-2) !important; }
-.budget-mode .progress-bar.bg-primary, .budget-mode .progress-bar.bg-success { background-color: var(--c-budget) !important; }
-.budget-mode .progress-bar.bg-warning { background-color: var(--warn) !important; }
-.budget-mode .progress-bar.bg-danger { background-color: var(--bad) !important; }
 
 /* ==========================================================================
    DROBNE POPRAWKI ISTNIEJĄCYCH KLAS

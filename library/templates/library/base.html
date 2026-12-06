@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/budzet/' in request.path %}budget-mode acc-budget{% elif '/galeria/' in request.path or '/cv/' in request.path %}acc-gallery{% endif %}">
+<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/galeria/' in request.path or '/cv/' in request.path %}acc-gallery{% endif %}">
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
@@ -35,7 +35,7 @@
             <span class="brand-mark">G</span>
             <span>
                 <span class="brand-name d-block">Gabinet</span>
-                <span class="brand-sub">kolekcje · finanse · portfolio</span>
+                <span class="brand-sub">kolekcje · portfolio</span>
             </span>
         </a>
         <button class="icon-btn d-lg-none" id="closeSidebarBtn" aria-label="Zamknij menu"><i class="bi bi-x-lg"></i></button>
@@ -58,15 +58,6 @@
             <i class="bi bi-person-up"></i> Wypożyczenia {% if nav_active_loans %}<span class="count">{{ nav_active_loans }}</span>{% endif %}
         </a>
 
-        <div class="nav-section">Finanse</div>
-        <div class="acc-budget">
-            <a href="{% url 'budget_dashboard' %}" class="nav-link-app {% if request.resolver_match.url_name == 'budget_dashboard' %}active{% endif %}"><i class="bi bi-pie-chart"></i> Budżet domowy</a>
-            <a href="{% url 'transaction_list' %}" class="nav-link-app {% if 'budzet/transakcje' in request.path %}active{% endif %}"><i class="bi bi-arrow-left-right"></i> Transakcje</a>
-            <a href="{% url 'planned_income_list' %}" class="nav-link-app {% if 'budzet/pensje' in request.path %}active{% endif %}"><i class="bi bi-calendar3"></i> Prognoza pensji</a>
-            <a href="{% url 'planned_expense_list' %}" class="nav-link-app {% if 'budzet/planowane' in request.path %}active{% endif %}"><i class="bi bi-cart3"></i> Planowane zakupy</a>
-            <a href="{% url 'account_list' %}" class="nav-link-app {% if 'budzet/konta' in request.path %}active{% endif %}"><i class="bi bi-wallet2"></i> Konta</a>
-            <a href="{% url 'budget_settings' %}" class="nav-link-app {% if 'budzet/ustawienia' in request.path %}active{% endif %}"><i class="bi bi-sliders"></i> Limity i kategorie</a>
-        </div>
 
         <div class="nav-section">Portfolio</div>
         <div class="acc-gallery">
@@ -116,8 +107,6 @@
                     {% for c in nav_collections %}
                         <li><a class="dropdown-item acc-{{ c.key }} d-flex align-items-center gap-2" href="{% url c.add_url %}"><i class="bi {{ c.icon }}" style="color:var(--accent)"></i>{{ c.name }}</a></li>
                     {% endfor %}
-                    <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item acc-budget d-flex align-items-center gap-2" href="{% url 'transaction_create' %}"><i class="bi bi-receipt" style="color:var(--accent)"></i>Transakcja</a></li>
                 </ul>
             </div>
             <button class="icon-btn d-lg-none" data-theme-toggle title="Zmień motyw" aria-label="Zmień motyw"><i class="bi bi-moon-stars" data-theme-icon></i></button>
@@ -149,7 +138,7 @@
     <a href="{% url 'home' %}" class="mobile-nav-item {% if request.path == '/' %}active{% endif %}"><i class="bi bi-house-door"></i>Gabinet</a>
     <button class="mobile-nav-item {% if active_collection %}active{% endif %}" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileCollectionsSheet"><i class="bi bi-grid-3x3-gap"></i>Kolekcje</button>
     <button class="mobile-nav-item" type="button" data-open-search><i class="bi bi-search"></i>Szukaj</button>
-    <a href="{% url 'budget_dashboard' %}" class="mobile-nav-item {% if '/budzet/' in request.path %}active{% endif %}"><i class="bi bi-pie-chart"></i>Budżet</a>
+    <a href="{% url 'portfolio_gallery' %}" class="mobile-nav-item {% if '/galeria/' in request.path %}active{% endif %}"><i class="bi bi-images"></i>Galeria</a>
     <button class="mobile-nav-item" type="button" id="mobileMenuBtn"><i class="bi bi-list"></i>Menu</button>
 </nav>
 
@@ -180,7 +169,6 @@
             {% for c in nav_collections %}
                 <a href="{% url c.add_url %}" class="sheet-tile acc-{{ c.key }}"><i class="bi {{ c.icon }}"></i>{{ c.name }}</a>
             {% endfor %}
-            <a href="{% url 'transaction_create' %}" class="sheet-tile acc-budget"><i class="bi bi-receipt"></i>Transakcja</a>
         </div>
         <p class="small text-muted mt-3 mb-0"><i class="bi bi-camera me-1"></i>W formularzach możesz od razu zrobić zdjęcie aparatem telefonu, a książkę dodać po numerze ISBN.</p>
     </div>
