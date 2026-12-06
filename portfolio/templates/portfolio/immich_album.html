@@ -1,60 +1,82 @@
 {% extends 'library/base.html' %}
+{% load static %}
 {% block title %}{% if album %}{{ album.name }}{% else %}Album{% endif %} — Immich{% endblock %}
 {% block content %}
-<div class="coll-header acc-gallery">
-    <div>
-        <div class="eyebrow"><i class="bi bi-images me-1"></i>Immich{% if album %} · {{ album.assets|length }} zdjęć{% endif %}</div>
-        <h1 class="coll-title">{% if album %}{{ album.name }}{% else %}Album{% endif %}</h1>
-        {% if album.description %}<p class="text-muted mb-0">{{ album.description }}</p>{% endif %}
-    </div>
-    <a href="{% url 'immich_albums' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Wszystkie albumy</a>
-</div>
-{% if error %}
-    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
-{% else %}
-    <div class="immich-grid">
-        {% for a in album.assets %}
-            <button type="button" class="immich-cell" data-index="{{ forloop.counter0 }}" data-preview="{% url 'immich_asset' a.id 'preview' %}" data-caption="{{ a.taken }}{% if a.type == 'VIDEO' %} · film (podgląd){% endif %}">
-                <img src="{% url 'immich_asset' a.id 'thumbnail' %}" alt="{{ a.name }}" loading="lazy">
-                {% if a.type == 'VIDEO' %}<span class="immich-video"><i class="bi bi-play-fill"></i></span>{% endif %}
-            </button>
-        {% endfor %}
-    </div>
-{% endif %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
 
-<div class="modal fade" id="immichViewer" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-xl">
-        <div class="modal-content bg-dark border-0">
-            <div class="modal-body p-0 position-relative text-center">
-                <img id="immichBig" alt="" style="max-width:100%;max-height:82vh">
-                <button type="button" class="btn btn-light position-absolute top-50 start-0 translate-middle-y ms-2" id="immichPrev" aria-label="Poprzednie"><i class="bi bi-chevron-left"></i></button>
-                <button type="button" class="btn btn-light position-absolute top-50 end-0 translate-middle-y me-2" id="immichNext" aria-label="Następne"><i class="bi bi-chevron-right"></i></button>
-                <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="text-white-50 small text-center py-2" id="immichCaption"></div>
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+        <div>
+            <a href="{% url 'immich_albums' %}" class="small"><i class="bi bi-arrow-left me-1"></i>Albumy w Immichu</a>
+            <h2 class="h4 fw-bold mb-0 mt-1">{% if album %}{{ album.name }}{% else %}Album{% endif %}</h2>
+            {% if album %}<div class="text-muted small">{{ album.assets|length }} pozycji · w portfolio: {{ imported|length }}</div>{% endif %}
         </div>
+        {% if linked_album %}
+            <a href="{% url 'portfolio_album' linked_album.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-collection me-1"></i>Album w portfolio: {{ linked_album.name }}</a>
+        {% endif %}
     </div>
-</div>
 
+    {% if error %}
+        <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+    {% else %}
+        <form method="POST" action="{% url 'immich_import' album.id %}" id="immichImport">
+            {% csrf_token %}
+            <div class="card bg-body border rounded-4 mb-3">
+                <div class="card-body d-flex flex-wrap align-items-center gap-2 py-2">
+                    <span class="small"><strong data-picked>0</strong> zaznaczonych <span class="text-muted">(bez zaznaczenia — wszystkie zdjęcia)</span></span>
+                    <label class="small text-muted ms-md-3" for="importTarget">do albumu:</label>
+                    <select name="target" id="importTarget" class="form-select form-select-sm w-auto">
+                        <option value="linked">{% if linked_album %}{{ linked_album.name }} (powiązany){% else %}nowy album „{{ album.name }}” (powiązany z Immichem){% endif %}</option>
+                        {% for a in albums %}{% if a != linked_album %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endif %}{% endfor %}
+                        <option value="none">— bez albumu —</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-primary ms-auto" data-import-btn><i class="bi bi-cloud-download me-1"></i>Importuj do portfolio</button>
+                </div>
+                <div class="px-3 pb-2 small text-muted">Pobieram oryginały (HEIC i RAW jako duży JPEG) razem z datą, aparatem i miejscem — do 20 zdjęć na jedno kliknięcie. Filmy są pomijane, a zdjęcia już zaimportowane nie zdublują się.</div>
+            </div>
+
+            <div class="immich-grid">
+                {% for a in album.assets %}
+                    <label class="immich-cell {% if a.id in imported %}is-imported{% endif %}" title="{{ a.name }}{% if a.taken %} · {{ a.taken }}{% endif %}">
+                        <img src="{% url 'immich_asset' a.id 'thumbnail' %}" alt="{{ a.name }}" loading="lazy">
+                        {% if a.type == 'VIDEO' %}
+                            <span class="immich-flag"><i class="bi bi-play-fill"></i></span>
+                        {% elif a.id in imported %}
+                            <span class="immich-flag bg-success"><i class="bi bi-check2"></i></span>
+                        {% else %}
+                            <input type="checkbox" name="assets" value="{{ a.id }}" class="immich-check" aria-label="Zaznacz {{ a.name }}">
+                        {% endif %}
+                        <a href="{% url 'immich_asset' a.id 'preview' %}" target="_blank" rel="noopener" class="immich-zoom" title="Podgląd" onclick="event.stopPropagation()"><i class="bi bi-arrows-fullscreen"></i></a>
+                    </label>
+                {% endfor %}
+            </div>
+        </form>
+    {% endif %}
+</div>
 <style>
-.immich-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.immich-cell { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-2); }
-.immich-cell img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s; }
-.immich-cell:hover img { transform: scale(1.04); }
-.immich-video { position: absolute; right: 6px; bottom: 6px; color: #fff; background: rgba(0,0,0,.55); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; }
+.immich-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.immich-cell { position: relative; aspect-ratio: 1; margin: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.immich-cell img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s, opacity .2s; }
+.immich-cell.is-imported img { opacity: .45; }
+.immich-cell:has(.immich-check:checked) { outline: 3px solid var(--accent, #2b4c7e); outline-offset: -3px; }
+.immich-check { position: absolute; top: 6px; left: 6px; width: 1.25rem; height: 1.25rem; accent-color: var(--accent, #2b4c7e); }
+.immich-flag { position: absolute; top: 6px; left: 6px; color: #fff; background: rgba(0,0,0,.55); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; font-size: .8rem; }
+.immich-zoom { position: absolute; right: 6px; bottom: 6px; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; width: 26px; height: 26px; display: grid; place-items: center; font-size: .75rem; opacity: 0; transition: opacity .15s; }
+.immich-cell:hover .immich-zoom { opacity: 1; }
+@media (hover: none) { .immich-zoom { opacity: 1; } }
 </style>
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    const cells = [...document.querySelectorAll('.immich-cell')];
-    if (!cells.length) return;
-    const modal = new bootstrap.Modal(document.getElementById('immichViewer'));
-    const big = document.getElementById('immichBig'), cap = document.getElementById('immichCaption');
-    let i = 0;
-    const show = n => { i = (n + cells.length) % cells.length; big.src = cells[i].dataset.preview; cap.textContent = cells[i].dataset.caption; };
-    cells.forEach((c, n) => c.addEventListener('click', () => { show(n); modal.show(); }));
-    document.getElementById('immichPrev').onclick = () => show(i - 1);
-    document.getElementById('immichNext').onclick = () => show(i + 1);
-    document.addEventListener('keydown', e => { if (!document.getElementById('immichViewer').classList.contains('show')) return; if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
-});
+(function () {
+    var form = document.getElementById('immichImport');
+    if (!form) return;
+    var out = form.querySelector('[data-picked]');
+    form.addEventListener('change', function () { out.textContent = form.querySelectorAll('.immich-check:checked').length; });
+    form.addEventListener('submit', function () {
+        var b = form.querySelector('[data-import-btn]');
+        b.disabled = true;
+        b.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Importuję… (może potrwać)';
+    });
+})();
 </script>
 {% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'library/base.html' %}
+{% load static photo_tags %}
+
+{% block title %}Albumy - Portfolio{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
+
+    {% if albums %}
+        <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+            <p class="text-muted small mb-0">Album to seria zdjęć z własnym wstępem. Publiczne albumy widać pod linkiem i w publicznym portfolio.</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-sort-toggle="#albumCards" data-sort-items=".album-card" data-sort-url="{% url 'portfolio_reorder_albums' %}"><i class="bi bi-arrows-move me-1"></i>Ułóż kolejność</button>
+        </div>
+        <div class="album-cards" id="albumCards">
+            {% for album in albums %}
+                {% with cover=album.cover %}
+                <a href="{% url 'portfolio_album' album.pk %}" class="album-card {% if not cover %}empty{% endif %}" data-sort-id="{{ album.pk }}" style="--c: {{ cover.color|default:'var(--surface-2)' }}">
+                    {% if cover %}<img src="{{ cover|rendition:960 }}" alt="" loading="lazy">{% else %}<i class="bi bi-collection fs-1"></i>{% endif %}
+                    {% if album.is_public %}<span class="ac-badge"><i class="bi bi-globe2 me-1"></i>publiczny</span>{% endif %}
+                    <div class="ac-body">
+                        <h3>{{ album.name }}</h3>
+                        <div class="ac-meta">{{ album.n }} zdjęć{% if album.immich_album_id %} · z Immicha{% endif %}{% if album.layout == 'story' %} · opowieść{% endif %}</div>
+                    </div>
+                </a>
+                {% endwith %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state text-center py-5">
+            <i class="bi bi-collection fs-1 text-muted"></i>
+            <h5 class="mt-2">Nie masz jeszcze albumów</h5>
+            <a href="{% url 'add_album' %}" class="btn btn-primary btn-sm px-3 mt-2">Utwórz pierwszy album</a>
+        </div>
+    {% endif %}
+</div>
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}" defer></script>
+<script src="{% static 'js/gallery.js' %}" defer></script>
+{% endblock %}

@@ -21,10 +21,11 @@ def is_configured():
 def _request(method, path, **kwargs):
     if not is_configured():
         raise ImmichError('Immich nie jest skonfigurowany (IMMICH_URL i IMMICH_API_KEY w .env).')
-    headers = kwargs.pop('headers', {})
-    headers.update({'x-api-key': settings.IMMICH_API_KEY, 'Accept': 'application/json'})
+    headers = {'x-api-key': settings.IMMICH_API_KEY, 'Accept': 'application/json'}
+    headers.update(kwargs.pop('headers', {}))
     try:
-        resp = requests.request(method, f'{settings.IMMICH_URL}/api{path}', headers=headers, timeout=TIMEOUT, **kwargs)
+        timeout = kwargs.pop('timeout', TIMEOUT)
+        resp = requests.request(method, f'{settings.IMMICH_URL}/api{path}', headers=headers, timeout=timeout, **kwargs)
     except requests.RequestException as exc:
         raise ImmichError(f'Brak połączenia z Immich ({exc.__class__.__name__}). Sprawdź IMMICH_URL.') from exc
     if resp.status_code in (401, 403):
@@ -118,3 +119,15 @@ def fetch_thumbnail(asset_id, size='thumbnail'):
     """Zwraca (bajty, content-type). size: 'thumbnail' (mała) albo 'preview' (duża)."""
     resp = _request('GET', f'/assets/{asset_id}/thumbnail', params={'size': size}, headers={'Accept': 'image/*'})
     return resp.content, resp.headers.get('Content-Type', 'image/jpeg')
+
+
+def asset_info(asset_id):
+    """Szczegóły zdjęcia z Immicha, w tym exifInfo (aparat, obiektyw, GPS, miasto)."""
+    return _request('GET', f'/assets/{asset_id}').json()
+
+
+def download_original(asset_id):
+    """Oryginalny plik zdjęcia: (bajty, content-type)."""
+    resp = _request('GET', f'/assets/{asset_id}/original', headers={'Accept': '*/*'}, timeout=120)
+    return resp.content, resp.headers.get('Content-Type', 'application/octet-stream')
+

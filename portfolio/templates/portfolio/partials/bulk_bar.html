@@ -1,0 +1,28 @@
+{# Pasek edycji zbiorczej — widoczny w trybie zaznaczania. #}
+<form id="bulkForm" method="POST" action="{% url 'portfolio_bulk' %}" class="bulk-bar" data-bulk-form>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong class="small me-1">Zaznaczone: <span data-selected-count>0</span></strong>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-select-all>Zaznacz / odznacz wszystkie</button>
+        <select name="action" class="form-select form-select-sm w-auto" data-bulk-action aria-label="Akcja">
+            <option value="album">Przenieś do albumu</option>
+            <option value="tags">Dodaj tagi</option>
+            <option value="location">Ustaw miejsce</option>
+            <option value="feature">Wyróżnij</option>
+            <option value="unfeature">Usuń wyróżnienie</option>
+            <option value="delete">Usuń zdjęcia</option>
+        </select>
+        <span data-bulk-field="album">
+            <select name="album" class="form-select form-select-sm w-auto d-inline-block" aria-label="Album docelowy">
+                <option value="">— bez albumu —</option>
+                {% for a in albums %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}
+                <option value="nowy">+ nowy album…</option>
+            </select>
+        </span>
+        <input type="text" name="new_album" class="form-control form-control-sm w-auto d-none" placeholder="Nazwa nowego albumu" data-new-album aria-label="Nazwa nowego albumu">
+        <input type="text" name="tags" class="form-control form-control-sm w-auto d-none" placeholder="tag1, tag2" data-bulk-field="tags" aria-label="Tagi">
+        <input type="text" name="location" class="form-control form-control-sm w-auto d-none" placeholder="np. Tatry" data-bulk-field="location" aria-label="Miejsce">
+        <button type="submit" class="btn btn-sm btn-primary ms-auto">Zastosuj</button>
+    </div>
+</form>

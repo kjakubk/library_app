@@ -2,43 +2,54 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.contrib.auth import password_validation
-from .models import Photo, Album
+from .models import Album, Photo, PortfolioSite
 
 
-class PhotoForm(forms.ModelForm):
-    class Meta:
-        model = Photo
-        fields = [
-            'album', 'image', 'title', 'description',
-            'location', 'taken_at', 'tags', 'is_featured', 'sort_order',
-        ]
-        widgets = {
-            'album': forms.Select(attrs={'class': 'form-select rounded-3'}),
-            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
-            'title': forms.TextInput(attrs={
-                'class': 'form-control rounded-3',
-                'placeholder': 'np. Poranek nad rzeką Słupią...',
-            }),
-            'description': forms.Textarea(attrs={
-                'class': 'form-control rounded-3',
-                'rows': 3,
-                'placeholder': 'Krótka historia tego zdjęcia (opcjonalnie)...',
-            }),
-            'location': forms.TextInput(attrs={
-                'class': 'form-control rounded-3',
-                'placeholder': 'np. Tatry, Morskie Oko',
-            }),
-            'taken_at': forms.DateInput(attrs={
-                'class': 'form-control rounded-3',
-                'type': 'date',
-            }),
-            'tags': forms.TextInput(attrs={
-                'class': 'form-control rounded-3',
-                'placeholder': 'np. krajobraz, góry, złota godzina',
-            }),
-            'is_featured': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'sort_order': forms.NumberInput(attrs={'class': 'form-control rounded-3', 'min': 0}),
-        }
+MAX_UPLOAD_FILES = 50
+MAX_UPLOAD_MB = 60
+
+
+class MultipleImageInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    """Pole na wiele zdjęć naraz (każdy plik sprawdzany jak zwykłe ImageField)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', MultipleImageInput(attrs={'class': 'form-control', 'accept': 'image/*', 'multiple': True}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        files = data if isinstance(data, (list, tuple)) else ([data] if data else [])
+        if not files:
+            raise forms.ValidationError('Wybierz co najmniej jedno zdjęcie.')
+        if len(files) > MAX_UPLOAD_FILES:
+            raise forms.ValidationError(f'Naraz można dodać maksymalnie {MAX_UPLOAD_FILES} zdjęć.')
+        cleaned = []
+        for f in files:
+            if f.size > MAX_UPLOAD_MB * 1024 * 1024:
+                raise forms.ValidationError(f'Plik {f.name} jest większy niż {MAX_UPLOAD_MB} MB.')
+            cleaned.append(super().clean(f, initial))
+        return cleaned
+
+
+class PhotoUploadForm(forms.Form):
+    """Dodawanie jednego lub wielu zdjęć ze wspólnymi danymi (album, miejsce, tagi)."""
+    images = MultipleImageField(label='Zdjęcia')
+    album = forms.ModelChoiceField(queryset=Album.objects.order_by('sort_order', 'name'), required=False,
+                                   empty_label='— bez albumu —', label='Album',
+                                   widget=forms.Select(attrs={'class': 'form-select rounded-3'}))
+    title = forms.CharField(max_length=200, required=False, label='Tytuł',
+                            widget=forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'np. Poranek nad Słupią'}))
+    description = forms.CharField(required=False, label='Opis / historia zdjęcia',
+                                  widget=forms.Textarea(attrs={'class': 'form-control rounded-3', 'rows': 3}))
+    location = forms.CharField(max_length=200, required=False, label='Miejsce',
+                               widget=forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'np. Tatry, Morskie Oko'}))
+    tags = forms.CharField(max_length=300, required=False, label='Tagi',
+                           widget=forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'krajobraz, góry, złota godzina'}))
+    is_featured = forms.BooleanField(required=False, label='Wyróżnione',
+                                     widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
 
 class PhotoEditForm(forms.ModelForm):
@@ -71,17 +82,35 @@ class PhotoEditForm(forms.ModelForm):
 class AlbumForm(forms.ModelForm):
     class Meta:
         model = Album
-        fields = ['name', 'description']
+        fields = ['name', 'description', 'intro', 'layout', 'cover_photo', 'is_public']
         widgets = {
-            'name': forms.TextInput(attrs={
-                'class': 'form-control rounded-3',
-                'placeholder': 'np. Finlandia 2026, Geocaching...',
-            }),
-            'description': forms.Textarea(attrs={
-                'class': 'form-control rounded-3',
-                'rows': 3,
-                'placeholder': 'Krótki opis (opcjonalnie)',
-            }),
+            'name': forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'np. Finlandia 2026, Geocaching...'}),
+            'description': forms.TextInput(attrs={'class': 'form-control rounded-3', 'placeholder': 'Jedno zdanie pod tytułem (opcjonalnie)'}),
+            'intro': forms.Textarea(attrs={'class': 'form-control rounded-3', 'rows': 5,
+                                           'placeholder': 'Kilka akapitów wstępu do serii — oddzielaj je pustą linią.'}),
+            'layout': forms.Select(attrs={'class': 'form-select rounded-3'}),
+            'cover_photo': forms.Select(attrs={'class': 'form-select rounded-3'}),
+            'is_public': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        labels = {'description': 'Podtytuł', 'cover_photo': 'Zdjęcie okładki'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['cover_photo'].required = False
+        self.fields['cover_photo'].empty_label = '— pierwsze zdjęcie albumu —'
+
+
+class PortfolioSiteForm(forms.ModelForm):
+    class Meta:
+        model = PortfolioSite
+        fields = ['title', 'intro', 'is_public', 'show_exif', 'show_location', 'allow_indexing']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control rounded-3'}),
+            'intro': forms.Textarea(attrs={'class': 'form-control rounded-3', 'rows': 4}),
+            'is_public': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'show_exif': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'show_location': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'allow_indexing': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
 

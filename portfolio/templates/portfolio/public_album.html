@@ -1,0 +1,12 @@
+{% extends 'portfolio/public_base.html' %}
+{% load photo_tags %}
+
+{% block title %}{{ album.name }} — {{ site.title }}{% endblock %}
+{% block meta %}{% with cover=album.cover %}{% if cover %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ cover|rendition:1600 }}">{% endif %}{% endwith %}
+<meta property="og:title" content="{{ album.name }}">{% if album.description %}<meta property="og:description" content="{{ album.description }}">{% endif %}{% endblock %}
+
+{% block top_left %}{% if back_url %}<a href="{{ back_url }}"><i class="bi bi-arrow-left me-2"></i>{{ site.title }}</a>{% else %}<span class="text-muted small">{{ album.name }}</span>{% endif %}{% endblock %}
+
+{% block content %}
+{% include 'portfolio/partials/album_body.html' with private=False %}
+{% endblock %}

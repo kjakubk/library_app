@@ -7,6 +7,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from portfolio import views as portfolio_views
 from portfolio import views_cv
+from portfolio import views_gallery as portfolio_gallery_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -40,6 +41,10 @@ urlpatterns = [
     path('cv/p/<str:token>/', views_cv.cv_public, name='cv_public'),
     path('cv/p/<str:token>/pdf/', views_cv.cv_public_pdf, name='cv_public_pdf'),
     path('galeria/', include('portfolio.urls')),
+    # Publiczne portfolio (bez logowania — tajny klucz w adresie; prywatne albumy zwracają 404)
+    path('portfolio/s/<str:token>/', portfolio_gallery_views.public_site, name='portfolio_public_site'),
+    path('portfolio/a/<str:token>/', portfolio_gallery_views.public_album, name='portfolio_public_album'),
+    path('portfolio/r/<int:pk>/<int:width>.webp', portfolio_gallery_views.photo_rendition, name='photo_rendition'),
     path('logowanie/', portfolio_views.login_view, name='login'),
     path('logowanie/kod/', portfolio_views.login_code_view, name='login_code'),
     path('konto/bezpieczenstwo/', portfolio_views.security_view, name='security'),

@@ -1,0 +1,76 @@
+{% extends 'library/base.html' %}
+{% load static photo_tags %}
+
+{% block title %}Udostępnianie - Portfolio{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
+
+    <form method="POST" class="row g-4">
+        {% csrf_token %}
+        <div class="col-12 col-lg-6">
+            <div class="card bg-body border rounded-4 h-100">
+                <div class="card-body">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-globe2 me-1"></i>Publiczne portfolio</h2>
+                    <div class="form-check form-switch mb-3">
+                        {{ form.is_public }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_public.id_for_label }}">{{ form.is_public.label }}</label>
+                    </div>
+                    {% if site.is_public %}
+                        <div class="input-group input-group-sm mb-3">
+                            <input type="text" class="form-control" value="{{ site_url }}" readonly aria-label="Link do portfolio">
+                            <button type="button" class="btn btn-outline-secondary" data-copy="{{ site_url }}"><i class="bi bi-clipboard me-1"></i>Kopiuj</button>
+                            <a href="{{ site_url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-up-right"></i></a>
+                        </div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+                        {{ form.title }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted" for="{{ form.intro.id_for_label }}">{{ form.intro.label }}</label>
+                        {{ form.intro }}
+                    </div>
+                    {% for f in form %}{% if f.name in 'show_exif show_location allow_indexing' %}
+                        <div class="form-check form-switch mb-2">
+                            {{ f }}<label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label }}</label>
+                        </div>
+                    {% endif %}{% endfor %}
+                    <div class="small text-muted mt-3">
+                        <i class="bi bi-shield-check me-1"></i>Na publicznych stronach są tylko pomniejszone kopie zdjęć bez danych EXIF i GPS; oryginały zostają prywatne.
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card bg-body border rounded-4 h-100">
+                <div class="card-body">
+                    <h2 class="h6 fw-bold mb-1"><i class="bi bi-collection me-1"></i>Które albumy są publiczne</h2>
+                    <p class="small text-muted">Publiczny album ma własny link i pojawia się w publicznym portfolio. Kolejność ustawisz w zakładce Albumy.</p>
+                    {% for a in albums %}
+                        <div class="d-flex align-items-center gap-2 py-2 border-top">
+                            <div class="form-check form-switch mb-0 flex-grow-1">
+                                <input class="form-check-input" type="checkbox" role="switch" name="public_albums" value="{{ a.pk }}" id="pa{{ a.pk }}" {% if a.is_public %}checked{% endif %}>
+                                <label class="form-check-label" for="pa{{ a.pk }}">{{ a.name }} <span class="text-muted small">· {{ a.n }} zdjęć</span></label>
+                            </div>
+                            {% if a.is_public %}
+                                {% url 'portfolio_public_album' a.public_token as album_path %}
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-copy="{{ request.scheme }}://{{ request.get_host }}{{ album_path }}" title="Kopiuj link do albumu"><i class="bi bi-link-45deg"></i></button>
+                            {% endif %}
+                        </div>
+                    {% empty %}
+                        <p class="text-muted small">Nie masz jeszcze albumów.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="col-12 d-flex flex-wrap justify-content-between gap-2">
+            <button type="submit" name="action" value="new_link" class="btn btn-outline-secondary" onclick="return confirm('Stary link do portfolio przestanie działać. Kontynuować?');"><i class="bi bi-arrow-repeat me-1"></i>Nowy link do portfolio</button>
+            <button type="submit" class="btn btn-primary px-4">Zapisz</button>
+        </div>
+    </form>
+</div>
+<script src="{% static 'js/gallery.js' %}" defer></script>
+{% endblock %}
