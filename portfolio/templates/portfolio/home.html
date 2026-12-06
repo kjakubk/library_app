@@ -83,9 +83,8 @@
 
         <div class="panel">
             <div class="panel-head"><h2 class="panel-title">Na skróty</h2></div>
-            <div class="acc-budget">
-                <a href="{% url 'budget_dashboard' %}" class="quick-link"><i class="bi bi-pie-chart"></i> Budżet bieżącego miesiąca <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
-                <a href="{% url 'transaction_create' %}" class="quick-link"><i class="bi bi-receipt"></i> Dodaj transakcję <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            <div>
+                <a href="{% url 'loan_list' %}" class="quick-link"><i class="bi bi-person-up"></i> Wypożyczenia{% if nav_active_loans %} <span class="badge rounded-pill text-bg-secondary ms-1">{{ nav_active_loans }}</span>{% endif %} <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
             </div>
             <div class="acc-book">
                 <a href="{% url 'book_create' %}" class="quick-link"><i class="bi bi-upc-scan"></i> Dodaj książkę po ISBN <i class="bi bi-chevron-right ms-auto text-muted"></i></a>

@@ -8,8 +8,6 @@ from django.contrib.auth.models import User
 from django.test import TestCase, Client, RequestFactory
 from django.urls import reverse
 
-from budget.importer import match_category, clean_amount_str
-from budget.models import Category
 from core.net_utils import is_safe_external_url, safe_next_url, safe_int
 from library.models import DigitalGame, Porcelain, VideoGame
 
@@ -17,14 +15,12 @@ from library.models import DigitalGame, Porcelain, VideoGame
 LIST_URLS = [
     'home', 'porcelain_list', 'vinyl_list', 'video_game_list', 'board_game_list',
     'book_list', 'console_list', 'antique_list', 'digital_game_list',
-    'budget_dashboard', 'transaction_list', 'account_list', 'budget_settings',
-    'planned_expense_list', 'planned_income_list', 'portfolio_gallery', 'cv_view',
+    'loan_list', 'portfolio_gallery', 'cv_view',
 ]
 
 FORM_URLS = [
     'porcelain_create', 'vinyl_create', 'video_game_create', 'board_game_create',
     'book_create', 'console_create', 'antique_create', 'digital_game_create',
-    'transaction_create', 'account_create',
 ]
 
 
@@ -54,12 +50,6 @@ class SmokeTests(TestCase):
         for name in FORM_URLS:
             with self.subTest(url=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
-
-    def test_budget_bad_params_do_not_crash(self):
-        resp = self.client.get(reverse('budget_dashboard'), {'year': 'abc', 'month': '99'})
-        self.assertEqual(resp.status_code, 200)
-        resp = self.client.get(reverse('budget_settings'), {'year': '0', 'month': 'x'})
-        self.assertEqual(resp.status_code, 200)
 
     def test_digital_game_platform_filter_has_options(self):
         resp = self.client.get(reverse('digital_game_list'))
@@ -120,7 +110,7 @@ class HelperTests(TestCase):
 
     def test_safe_next_url(self):
         rf = RequestFactory()
-        self.assertEqual(safe_next_url(rf.get('/', {'next': '/budzet/'}), '/'), '/budzet/')
+        self.assertEqual(safe_next_url(rf.get('/', {'next': '/kolekcje/'}), '/'), '/kolekcje/')
         self.assertEqual(safe_next_url(rf.get('/', {'next': 'https://evil.example/'}), '/'), '/')
         self.assertEqual(safe_next_url(rf.get('/', {'next': '//evil.example/'}), '/'), '/')
 
@@ -129,16 +119,6 @@ class HelperTests(TestCase):
         self.assertEqual(safe_int('13', 1, 1, 12), 1)
         self.assertEqual(safe_int('abc', 7), 7)
 
-    def test_amount_parsing(self):
-        from decimal import Decimal
-        self.assertEqual(clean_amount_str('-1 234,56 PLN'), Decimal('-1234.56'))
-        self.assertEqual(clean_amount_str('1,234.56'), Decimal('1234.56'))
-
-    def test_category_rules_use_word_boundaries(self):
-        cats = [Category(name='Rozrywka & Wyjścia', category_type='expense'),
-                Category(name='Inne wydatki', category_type='expense')]
-        self.assertEqual(match_category('BAR Pod Lipą', 'expense', cats).name, 'Rozrywka & Wyjścia')
-        self.assertEqual(match_category('Przelew dla Barbara', 'expense', cats).name, 'Inne wydatki')
 
 class RedesignTests(TestCase):
     """Nowe elementy interfejsu: wyszukiwarka globalna, numery katalogowe, miniatury, strona główna."""
@@ -194,19 +174,6 @@ class RedesignTests(TestCase):
                     self.assertEqual(max(t.size), 480)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-
-    def test_progress_width_not_localized(self):
-        from budget.models import Category, MonthlyBudget, Transaction, Account
-        from decimal import Decimal
-        from django.utils import timezone
-        self.client.get(reverse('budget_dashboard'))  # tworzy domyślne konta
-        cat = Category.objects.filter(category_type='expense').first()
-        today = timezone.now().date()
-        MonthlyBudget.objects.create(category=cat, year=today.year, month=today.month, amount_limit=Decimal('300'))
-        Transaction.objects.create(account=Account.objects.first(), category=cat, transaction_type='expense',
-                                   amount=Decimal('100'), date=today, title='Test')
-        resp = self.client.get(reverse('budget_dashboard'))
-        self.assertContains(resp, 'width: 33.33%')
 
 
 class BookDataSourcesTests(TestCase):
