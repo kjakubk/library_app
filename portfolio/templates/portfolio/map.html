@@ -13,7 +13,7 @@
         Mapa jest tylko dla Ciebie — publiczne portfolio nigdy nie pokazuje współrzędnych, a udostępniane pliki nie mają GPS.
     </p>
     {% if points %}
-        <div class="minimap" id="photoMap" aria-label="Mapa zdjęć"></div>
+        <div class="minimap" id="photoMap" aria-label="Mapa zdjęć"{% if map_tile_url %} data-tiles="{{ map_tile_url }}"{% endif %}{% if map_tile_attr %} data-tiles-attr="{{ map_tile_attr }}"{% endif %}></div>
         {{ points|json_script:"mapPoints" }}
     {% else %}
         <div class="empty-state text-center py-5">

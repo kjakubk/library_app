@@ -4,6 +4,7 @@ import json
 import os
 from collections import Counter, OrderedDict
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -367,6 +368,8 @@ def photo_map(request):
     return render(request, 'portfolio/map.html', {
         'points': points,
         'without_gps': Photo.objects.filter(Q(gps_lat__isnull=True) | Q(gps_lon__isnull=True)).count(),
+        'map_tile_url': settings.MAP_TILE_URL,
+        'map_tile_attr': settings.MAP_TILE_ATTRIBUTION,
         'gallery_tab': 'map',
     })
 

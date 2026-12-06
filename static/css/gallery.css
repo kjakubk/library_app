@@ -129,6 +129,8 @@
 .minimap .mm-zoom button { width: 34px; height: 34px; border: 1px solid #ccc; background: #fff; color: #222; border-radius: 6px; font-size: 1.1rem; line-height: 1; }
 .minimap .mm-attr { position: absolute; right: 0; bottom: 0; font-size: .68rem; background: rgba(255,255,255,.8); color: #333; padding: 1px 6px; z-index: 5; }
 .minimap .mm-attr a { color: #333; }
+.minimap .mm-note { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 6; max-width: min(92%, 520px);
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: .5rem .75rem; font-size: .8rem; box-shadow: var(--shadow-md); text-align: center; }
 .mm-popup { position: absolute; z-index: 6; width: 240px; background: var(--surface); color: var(--ink); border-radius: var(--r-md); box-shadow: var(--shadow-lg); padding: .5rem; transform: translate(-50%, calc(-100% - 58px)); }
 .mm-popup .mm-strip { display: flex; gap: 4px; overflow-x: auto; }
 .mm-popup .mm-strip a { flex: 0 0 auto; }
