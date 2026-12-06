@@ -238,6 +238,10 @@ NEXTCLOUD_BACKUP_KEEP = int(os.getenv('NEXTCLOUD_BACKUP_KEEP', '14'))
 IMMICH_URL = os.getenv('IMMICH_URL', '').rstrip('/')
 IMMICH_API_KEY = os.getenv('IMMICH_API_KEY', '')
 # Opcjonalnie: identyfikatory albumów widocznych w aplikacji, rozdzielone przecinkami (puste = wszystkie)
+# Podkład mapy zdjęć (opcjonalnie inny serwer kafelków, np. https://{s}.tile.example.org/{z}/{x}/{y}.png)
+MAP_TILE_URL = os.getenv('MAP_TILE_URL', '')
+MAP_TILE_ATTRIBUTION = os.getenv('MAP_TILE_ATTRIBUTION', '')
+
 IMMICH_ALBUMS = [a.strip() for a in os.getenv('IMMICH_ALBUMS', '').split(',') if a.strip()]
 
 # Upload limits (dla masowych importów wyciągów bankowych z tysiącami transakcji)

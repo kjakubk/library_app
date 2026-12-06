@@ -3,6 +3,11 @@
 (function () {
     'use strict';
     var TILE = 256, MIN_Z = 2, MAX_Z = 18, CLUSTER_PX = 46;
+    // Serwery kafelków: pierwszy z ustawień (MAP_TILE_URL), potem zapasowe. {s} = a/b/c, {z}/{x}/{y} = kafelek.
+    var FALLBACK_TILES = [
+        { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' },
+        { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' }
+    ];
 
     function project(lat, lon, z) {
         var s = TILE * Math.pow(2, z);
@@ -20,10 +25,42 @@
     }
 
     function init(el, points) {
+        var sources = FALLBACK_TILES.slice();
+        var custom = el.getAttribute('data-tiles');
+        if (custom) sources.unshift({ url: custom, attr: el.getAttribute('data-tiles-attr') || FALLBACK_TILES[0].attr });
+        var source = 0, loadedCount = 0, failedCount = 0;
+
         el.innerHTML = '<div class="mm-tiles"></div><div class="mm-pins"></div>' +
             '<div class="mm-zoom"><button type="button" aria-label="Przybliż">+</button><button type="button" aria-label="Oddal">−</button></div>' +
-            '<div class="mm-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>';
+            '<div class="mm-attr"></div><div class="mm-note" hidden></div>';
         var tilesEl = el.querySelector('.mm-tiles'), pinsEl = el.querySelector('.mm-pins');
+        var attrEl = el.querySelector('.mm-attr'), noteEl = el.querySelector('.mm-note');
+        attrEl.innerHTML = sources[0].attr;
+
+        function tileUrl(z, x, y) {
+            return sources[source].url.replace('{s}', 'abc'[(x + y) % 3]).replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        }
+
+        function onTileLoad() {
+            loadedCount++;
+            noteEl.hidden = true;
+        }
+
+        function onTileError() {
+            failedCount++;
+            // Żaden kafelek się nie wczytał, a kilka już odmówiło — przełącz na zapasowy serwer.
+            if (!loadedCount && failedCount >= 4) {
+                if (source < sources.length - 1) {
+                    source++;
+                    failedCount = 0;
+                    attrEl.innerHTML = sources[source].attr;
+                    draw();
+                } else {
+                    noteEl.hidden = false;
+                    noteEl.textContent = 'Nie udało się wczytać podkładu mapy (serwer kafelków odrzuca połączenie albo brak internetu). Zdjęcia są pokazane na pustym tle.';
+                }
+            }
+        }
         var popup = null;
         var z, cx, cy; // środek widoku w pikselach świata na poziomie z
 
@@ -51,7 +88,13 @@
                     var im = document.createElement('img');
                     im.alt = '';
                     im.draggable = false;
-                    im.src = 'https://tile.openstreetmap.org/' + z + '/' + wx + '/' + ty + '.png';
+                    // Serwery OpenStreetMap wymagają nagłówka Referer, a aplikacja domyślnie go nie wysyła
+                    // (Referrer-Policy: same-origin) — dla kafelków wysyłamy sam adres strony głównej.
+                    im.referrerPolicy = 'strict-origin-when-cross-origin';
+                    im.decoding = 'async';
+                    im.onload = onTileLoad;
+                    im.onerror = onTileError;
+                    im.src = tileUrl(z, wx, ty);
                     im.style.left = Math.round(tx * TILE - left) + 'px';
                     im.style.top = Math.round(ty * TILE - top) + 'px';
                     frag.appendChild(im);
