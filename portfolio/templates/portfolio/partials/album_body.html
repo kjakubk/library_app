@@ -1,0 +1,43 @@
+{% load photo_tags %}
+{# Wspólna treść albumu (prywatnie i publicznie): okładka, wstęp, zdjęcia w siatce albo jako opowieść. #}
+{% with cover=album.cover %}
+<header class="album-hero" style="--c: {{ cover.color|default:'#2a2a2a' }};{% if cover %} background-image: url('{{ cover|rendition:2400 }}');{% endif %}">
+    <div>
+        <h1>{{ album.name }}</h1>
+        {% if album.description %}<p class="mb-2 fs-5">{{ album.description }}</p>{% endif %}
+        <div class="meta">
+            {{ photos|length }} zdjęć
+            {% with first=photos.0 %}{% if album.date_range %} · {{ album.date_range }}{% endif %}{% endwith %}
+        </div>
+    </div>
+</header>
+{% endwith %}
+
+{% if album.intro %}<div class="album-intro">{{ album.intro|linebreaks }}</div>{% endif %}
+
+{% if album.layout == 'story' %}
+    <div class="story" id="albumGrid">
+        {% for photo in photos %}
+            <figure class="story-item {% if photo.ratio < 1 %}is-portrait{% endif %}" id="z{{ photo.pk }}" data-sort-id="{{ photo.pk }}">
+                <a href="{{ photo|rendition:1600 }}" class="story-img" style="padding-bottom: {{ photo|pad_str }}%; --c: {{ photo.color|default:'var(--surface-2)' }}" data-lb {% photo_data photo show_exif show_location private %}>
+                    <img src="{{ photo|rendition:1600 }}" srcset="{{ photo|srcset }}" sizes="(max-width: 1100px) 100vw, 1100px" loading="lazy" decoding="async" alt="{{ photo.title|default:'' }}">
+                </a>
+                {% if photo.title or photo.description or photo.location %}
+                <figcaption>
+                    {% if photo.title %}<h3>{{ photo.title }}</h3>{% endif %}
+                    {% if photo.description %}{{ photo.description|linebreaks }}{% endif %}
+                    <div class="story-meta">
+                        {% if show_location and photo.location %}<i class="bi bi-geo-alt me-1"></i>{{ photo.location }}{% endif %}
+                        {% if photo.taken_at %}{% if show_location and photo.location %} · {% endif %}{{ photo.taken_at|date:"j E Y" }}{% endif %}
+                        {% if show_exif and photo.exif_summary %} · {{ photo.exif_summary }}{% endif %}
+                    </div>
+                </figcaption>
+                {% endif %}
+            </figure>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="jgrid jgrid-lg" id="albumGrid">
+        {% for photo in photos %}{% include 'portfolio/partials/jitem.html' %}{% endfor %}
+    </div>
+{% endif %}

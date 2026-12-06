@@ -1,0 +1,49 @@
+{% extends 'library/base.html' %}
+{% load static %}
+
+{% block title %}{{ album.name }} - Portfolio{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <a href="{% url 'portfolio_albums' %}" class="btn btn-sm btn-link px-0 me-2"><i class="bi bi-arrow-left me-1"></i>Albumy</a>
+        <a href="{% url 'edit_album' album.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Edytuj album</a>
+        {% if photos|length > 1 %}
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-sort-toggle="#albumGrid" data-sort-items="[data-sort-id]" data-sort-url="{% url 'update_photo_order' %}"><i class="bi bi-arrows-move me-1"></i>Ułóż kolejność</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle-select><i class="bi bi-check2-square me-1"></i>Zaznacz</button>
+        {% endif %}
+        {% if album.immich_album_id %}
+            <form method="POST" action="{% url 'immich_sync_album' album.pk %}" class="d-inline">{% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Dociągnij nowe zdjęcia z albumu w Immichu"><i class="bi bi-arrow-repeat me-1"></i>Synchronizuj z Immichem</button>
+            </form>
+        {% endif %}
+        <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+            <form method="POST" action="{% url 'portfolio_album_toggle_public' album.pk %}" class="d-inline">{% csrf_token %}
+                <button type="submit" class="btn btn-sm {% if album.is_public %}btn-success{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi {% if album.is_public %}bi-globe2{% else %}bi-lock{% endif %} me-1"></i>{% if album.is_public %}Publiczny{% else %}Prywatny{% endif %}
+                </button>
+            </form>
+            {% if album.is_public %}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-copy="{{ public_url }}"><i class="bi bi-link-45deg me-1"></i>Kopiuj link</button>
+                <a href="{{ public_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Podgląd publiczny"><i class="bi bi-box-arrow-up-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if photos %}
+        {% include 'portfolio/partials/album_body.html' with private=True show_exif=True show_location=True %}
+        {% include 'portfolio/partials/bulk_bar.html' with albums=all_albums %}
+    {% else %}
+        {% include 'portfolio/partials/album_body.html' with private=True %}
+        <div class="empty-state text-center py-5">
+            <p class="text-muted">Album jest pusty.</p>
+            <a href="{% url 'add_photo' %}?album={{ album.pk }}" class="btn btn-primary btn-sm px-3">Dodaj zdjęcia</a>
+        </div>
+    {% endif %}
+</div>
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}" defer></script>
+<script src="{% static 'js/gallery.js' %}" defer></script>
+{% endblock %}

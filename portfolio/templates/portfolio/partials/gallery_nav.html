@@ -1,0 +1,19 @@
+{# Nagłówek i zakładki portfolio. Zmienna gallery_tab wskazuje aktywną zakładkę. #}
+<div class="gal-head">
+    <div>
+        <h1 class="h2">Portfolio zdjęć</h1>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'add_album' %}" class="btn btn-outline-secondary btn-sm px-3"><i class="bi bi-collection me-1"></i>Nowy album</a>
+        <a href="{% url 'add_photo' %}{% if album %}?album={{ album.pk }}{% endif %}" class="btn btn-primary btn-sm px-3"><i class="bi bi-cloud-arrow-up me-1"></i>Dodaj zdjęcia</a>
+    </div>
+</div>
+<nav class="gal-tabs" aria-label="Sekcje portfolio">
+    <a href="{% url 'portfolio_gallery' %}" class="{% if gallery_tab == 'photos' %}active{% endif %}"><i class="bi bi-grid-3x3-gap me-1"></i>Zdjęcia</a>
+    <a href="{% url 'portfolio_albums' %}" class="{% if gallery_tab == 'albums' %}active{% endif %}"><i class="bi bi-collection me-1"></i>Albumy</a>
+    <a href="{% url 'portfolio_timeline' %}" class="{% if gallery_tab == 'timeline' %}active{% endif %}"><i class="bi bi-calendar3 me-1"></i>Oś czasu</a>
+    <a href="{% url 'portfolio_map' %}" class="{% if gallery_tab == 'map' %}active{% endif %}"><i class="bi bi-geo-alt me-1"></i>Mapa</a>
+    <a href="{% url 'portfolio_stats' %}" class="{% if gallery_tab == 'stats' %}active{% endif %}"><i class="bi bi-bar-chart me-1"></i>Sprzęt</a>
+    <a href="{% url 'immich_albums' %}" class="{% if gallery_tab == 'immich' %}active{% endif %}"><i class="bi bi-cloud-download me-1"></i>Z Immicha</a>
+    <a href="{% url 'portfolio_share' %}" class="{% if gallery_tab == 'share' %}active{% endif %}"><i class="bi bi-globe2 me-1"></i>Udostępnianie</a>
+</nav>

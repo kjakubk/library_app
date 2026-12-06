@@ -1,13 +1,9 @@
 {% extends 'library/base.html' %}
 {% block title %}Albumy z Immicha{% endblock %}
 {% block content %}
-<div class="coll-header acc-gallery">
-    <div>
-        <div class="eyebrow"><i class="bi bi-images me-1"></i>Galeria · Immich</div>
-        <h1 class="coll-title">Albumy z Immicha</h1>
-    </div>
-    <a href="{% url 'portfolio_gallery' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Galeria w aplikacji</a>
-</div>
+{% load static %}<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="acc-gallery">{% include 'portfolio/partials/gallery_nav.html' %}</div>
+<p class="text-muted small">Wybierz album z Immicha, żeby zaimportować jego zdjęcia do portfolio. Oryginały zostają w Immichu, a album w portfolio można potem jednym kliknięciem zsynchronizować.</p>
 
 {% if not configured %}
     <div class="empty-state acc-gallery">
@@ -33,6 +29,7 @@ IMMICH_API_KEY=klucz-z-immicha
                     <div>
                         <div class="coll-tile-name">{{ a.name }}</div>
                         <div class="coll-tile-meta">{% if a.start %}{{ a.start }}{% if a.end and a.end != a.start %} – {{ a.end }}{% endif %}{% endif %}</div>
+                        {% for key, linked_album in linked.items %}{% if key == a.id %}<div class="coll-tile-meta text-success"><i class="bi bi-check2-circle me-1"></i>w portfolio: {{ linked_album.name }}</div>{% endif %}{% endfor %}
                     </div>
                     <div class="coll-tile-count">{{ a.count }}</div>
                 </div>

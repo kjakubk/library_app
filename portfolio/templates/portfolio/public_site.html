@@ -1,0 +1,42 @@
+{% extends 'portfolio/public_base.html' %}
+{% load photo_tags %}
+
+{% block meta %}{% with p=photos.0|default:albums.0.cover %}{% if p %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ p|rendition:1600 }}">{% endif %}{% endwith %}
+<meta property="og:title" content="{{ site.title }}">{% endblock %}
+
+{% block top_left %}<a href="">{{ site.title }}</a>{% endblock %}
+
+{% block content %}
+<section class="pub-hero">
+    <h1>{{ site.title }}</h1>
+    {% if site.intro %}<div class="lead">{{ site.intro|linebreaks }}</div>{% endif %}
+</section>
+
+{% if photos %}
+    <h2 class="pub-section">Wybrane zdjęcia</h2>
+    <div class="jgrid jgrid-lg">
+        {% for photo in photos %}{% include 'portfolio/partials/jitem.html' with private=False %}{% endfor %}
+    </div>
+{% endif %}
+
+{% if albums %}
+    <h2 class="pub-section">Serie</h2>
+    <div class="album-cards">
+        {% for album in albums %}
+            {% with cover=album.cover %}
+            <a href="{% url 'portfolio_public_album' album.public_token %}?s={{ site_token }}" class="album-card" style="--c: {{ cover.color|default:'var(--surface-2)' }}">
+                <img src="{{ cover|rendition:960 }}" alt="" loading="lazy">
+                <div class="ac-body">
+                    <h3>{{ album.name }}</h3>
+                    <div class="ac-meta">{% if album.description %}{{ album.description|truncatechars:80 }}{% else %}{{ album.photos.count }} zdjęć{% endif %}</div>
+                </div>
+            </a>
+            {% endwith %}
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if not photos and not albums %}
+    <p class="text-muted">Wkrótce pojawią się tu zdjęcia.</p>
+{% endif %}
+{% endblock %}

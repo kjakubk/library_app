@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.management import call_command
 
 BACKUP_PREFIX = 'kolekcja_backup_'
-SKIP_MEDIA_DIRS = {'thumbs'}  # miniatury da się odtworzyć — nie ma sensu ich archiwizować
+SKIP_MEDIA_DIRS = {'thumbs', 'renditions'}  # miniatury i warianty WebP da się odtworzyć — nie ma sensu ich archiwizować
 
 
 def backup_filename(now=None):

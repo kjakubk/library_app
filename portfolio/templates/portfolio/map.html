@@ -1,0 +1,27 @@
+{% extends 'library/base.html' %}
+{% load static %}
+
+{% block title %}Mapa zdjęć - Portfolio{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
+
+    <p class="text-muted small">
+        {{ points|length }} zdjęć ze współrzędnymi GPS{% if without_gps %}, {{ without_gps }} bez{% endif %}.
+        Mapa jest tylko dla Ciebie — publiczne portfolio nigdy nie pokazuje współrzędnych, a udostępniane pliki nie mają GPS.
+    </p>
+    {% if points %}
+        <div class="minimap" id="photoMap" aria-label="Mapa zdjęć"></div>
+        {{ points|json_script:"mapPoints" }}
+    {% else %}
+        <div class="empty-state text-center py-5">
+            <i class="bi bi-geo-alt fs-1 text-muted"></i>
+            <h5 class="mt-2">Żadne zdjęcie nie ma jeszcze współrzędnych</h5>
+            <p class="text-muted small">Współrzędne pochodzą z EXIF (telefony zapisują je zwykle same) albo z Immicha przy imporcie.<br>Dla już dodanych zdjęć uruchom na serwerze <code>python manage.py portfolio_media --tylko-dane</code>.</p>
+        </div>
+    {% endif %}
+</div>
+<script src="{% static 'js/minimap.js' %}" defer></script>
+{% endblock %}

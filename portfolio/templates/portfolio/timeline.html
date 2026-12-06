@@ -1,0 +1,42 @@
+{% extends 'library/base.html' %}
+{% load static %}
+
+{% block title %}Oś czasu - Portfolio{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+<div class="container-fluid px-2 px-md-4 py-4 mb-5 acc-gallery">
+    {% include 'portfolio/partials/gallery_nav.html' %}
+
+    {% if years %}
+        <nav class="gal-chips" aria-label="Lata">
+            {% for y in years %}<a href="#rok-{{ y.year }}" class="gal-chip">{{ y.year }} <span class="opacity-75">· {{ y.count }}</span></a>{% endfor %}
+            {% if undated %}<a href="#bez-daty" class="gal-chip">bez daty · {{ undated|length }}</a>{% endif %}
+        </nav>
+    {% endif %}
+
+    {% for y in years %}
+        <section id="rok-{{ y.year }}">
+            <div class="tl-year"><h2>{{ y.year }}</h2><span class="text-muted small">{{ y.count }} zdjęć</span></div>
+            {% for m in y.months %}
+                <div class="tl-month">{{ m.name }}</div>
+                <div class="jgrid">
+                    {% for photo in m.photos %}{% include 'portfolio/partials/jitem.html' with private=True show_exif=True show_location=True %}{% endfor %}
+                </div>
+            {% endfor %}
+        </section>
+    {% empty %}
+        <p class="text-muted">Brak zdjęć z datą wykonania. Data uzupełnia się sama z EXIF albo w edycji zdjęcia.</p>
+    {% endfor %}
+
+    {% if undated %}
+        <section id="bez-daty">
+            <div class="tl-year"><h2 class="h3">Bez daty</h2><span class="text-muted small">{{ undated|length }} zdjęć</span></div>
+            <div class="jgrid">
+                {% for photo in undated %}{% include 'portfolio/partials/jitem.html' with private=True show_exif=True show_location=True %}{% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</div>
+<script src="{% static 'js/gallery.js' %}" defer></script>
+{% endblock %}

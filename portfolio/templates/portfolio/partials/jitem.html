@@ -1,0 +1,11 @@
+{% load photo_tags %}<figure class="jitem" style="flex-grow: {{ photo|ratio_str }}; width: calc({{ photo|ratio_str }} * var(--row-h)); --c: {{ photo.color|default:'var(--surface-2)' }}" data-sort-id="{{ photo.pk }}">
+    <i style="padding-bottom: {{ photo|pad_str }}%"></i>
+    <a href="{{ photo|rendition:1600 }}" data-lb {% photo_data photo show_exif show_location private %} aria-label="{{ photo.title|default:'Zdjęcie' }}">
+        <img src="{{ photo|rendition:480 }}" srcset="{{ photo|srcset }}" sizes="(max-width: 767px) 60vw, 33vw" loading="lazy" decoding="async" alt="{{ photo.title|default:'' }}">
+    </a>
+    {% if private %}
+        <label class="jselect" title="Zaznacz"><input type="checkbox" name="ids" value="{{ photo.pk }}" form="bulkForm" aria-label="Zaznacz zdjęcie {{ photo.title|default:photo.pk }}"></label>
+        {% if photo.is_featured %}<span class="jbadge"><i class="bi bi-star-fill"></i></span>{% endif %}
+    {% endif %}
+    {% if photo.title or photo.location %}<figcaption class="jcap">{{ photo.title|default:photo.location }}</figcaption>{% endif %}
+</figure>

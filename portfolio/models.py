@@ -1,6 +1,39 @@
+import secrets
+
 from django.db import models
 from PIL import Image
 from PIL.ExifTags import TAGS
+
+
+def _new_token():
+    return secrets.token_urlsafe(18)
+
+
+class PortfolioSite(models.Model):
+    """Ustawienia publicznego portfolio (jeden wiersz)."""
+    title = models.CharField(max_length=150, default='Portfolio fotograficzne', verbose_name='Tytuł strony')
+    intro = models.TextField(blank=True, default='', verbose_name='Wstęp (kilka zdań o sobie i zdjęciach)')
+    is_public = models.BooleanField(default=False, verbose_name='Strona portfolio dostępna pod linkiem')
+    public_token = models.CharField(max_length=40, unique=True, default=_new_token, editable=False)
+    show_exif = models.BooleanField(default=True, verbose_name='Pokazuj parametry zdjęć (aparat, obiektyw…)')
+    show_location = models.BooleanField(default=True, verbose_name='Pokazuj nazwę miejsca (bez współrzędnych GPS)')
+    allow_indexing = models.BooleanField(default=False, verbose_name='Pozwól wyszukiwarkom indeksować')
+
+    class Meta:
+        verbose_name = 'Ustawienia portfolio'
+        verbose_name_plural = 'Ustawienia portfolio'
+
+    def __str__(self):
+        return self.title
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def regenerate_token(self):
+        self.public_token = _new_token()
+        self.save(update_fields=['public_token'])
 
 
 class Album(models.Model):
@@ -15,10 +48,45 @@ class Album(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Data utworzenia")
 
+    LAYOUT_CHOICES = [
+        ('grid', 'Siatka — równe rzędy zdjęć'),
+        ('story', 'Opowieść — duże zdjęcia przeplatane opisami'),
+    ]
+    intro = models.TextField(blank=True, default='', verbose_name="Wstęp do serii (kilka akapitów)")
+    layout = models.CharField(max_length=10, choices=LAYOUT_CHOICES, default='grid', verbose_name="Układ albumu")
+    sort_order = models.IntegerField(default=0, verbose_name="Kolejność albumu")
+    is_public = models.BooleanField(default=False, verbose_name="Publiczny (widoczny pod linkiem i w publicznym portfolio)")
+    public_token = models.CharField(max_length=40, unique=True, default=_new_token, editable=False)
+    immich_album_id = models.CharField(max_length=64, blank=True, default='', verbose_name="Powiązany album w Immichu")
+
     class Meta:
         verbose_name = "Album"
         verbose_name_plural = "Albumy"
-        ordering = ['name']
+        ordering = ['sort_order', 'name']
+
+    def regenerate_token(self):
+        self.public_token = _new_token()
+        self.save(update_fields=['public_token'])
+
+    def ordered_photos(self):
+        return self.photos.select_related('album').order_by('sort_order', 'taken_at', 'uploaded_at')
+
+    @property
+    def date_range(self):
+        """Np. „maj 2025” albo „maj 2025 – sierpień 2026” na podstawie dat wykonania zdjęć."""
+        from django.utils.formats import date_format
+        dates = self.photos.exclude(taken_at__isnull=True).aggregate(first=models.Min('taken_at'), last=models.Max('taken_at'))
+        first, last = dates['first'], dates['last']
+        if not first:
+            return ''
+        a, b = date_format(first, 'F Y').lower(), date_format(last, 'F Y').lower()
+        return a if a == b else f'{a} – {b}'
+
+    @property
+    def cover(self):
+        if self.cover_photo_id and self.cover_photo and self.cover_photo.image:
+            return self.cover_photo
+        return self.ordered_photos().first()
 
     def __str__(self):
         return self.name
@@ -63,6 +131,14 @@ class Photo(models.Model):
 
     uploaded_at = models.DateTimeField(auto_now_add=True, verbose_name="Data dodania")
 
+    # Uzupełniane automatycznie z pliku (portfolio.photo_media.fill_metadata)
+    width = models.PositiveIntegerField(null=True, blank=True, verbose_name="Szerokość (px)")
+    height = models.PositiveIntegerField(null=True, blank=True, verbose_name="Wysokość (px)")
+    color = models.CharField(max_length=7, blank=True, default='', verbose_name="Dominujący kolor")
+    gps_lat = models.FloatField(null=True, blank=True, verbose_name="Szerokość geograficzna")
+    gps_lon = models.FloatField(null=True, blank=True, verbose_name="Długość geograficzna")
+    immich_asset_id = models.CharField(max_length=64, blank=True, default='', db_index=True, verbose_name="ID w Immichu")
+
     class Meta:
         verbose_name = "Zdjęcie"
         verbose_name_plural = "Zdjęcia"
@@ -75,6 +151,22 @@ class Photo(models.Model):
 
     def __str__(self):
         return self.title if self.title else f"Zdjęcie #{self.id}"
+
+    @property
+    def ratio(self):
+        """Proporcje szerokość/wysokość (do układu w równych rzędach)."""
+        if self.width and self.height:
+            return round(self.width / self.height, 4)
+        return 1.5
+
+    @property
+    def has_gps(self):
+        return self.gps_lat is not None and self.gps_lon is not None
+
+    @property
+    def exif_summary(self):
+        parts = [self.focal_length, self.aperture, self.shutter_speed, f'ISO {self.iso}' if self.iso else '']
+        return ' · '.join(p for p in parts if p)
 
     @property
     def tag_list(self):
@@ -214,6 +306,12 @@ class Photo(models.Model):
             update_fields = self.extract_exif()
             if update_fields:
                 super().save(update_fields=update_fields)
+
+        if self.image and not self.width:
+            from .photo_media import fill_metadata
+            changed = fill_metadata(self)
+            if changed:
+                super().save(update_fields=changed)
 
 
 class Experience(models.Model):
