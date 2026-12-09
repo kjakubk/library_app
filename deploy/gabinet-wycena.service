@@ -1,0 +1,10 @@
+# Wycena AI nowych przedmiotów (porcelana, antyki) — raz w miesiącu, z limitem kosztów
+[Unit]
+Description=Gabinet — wycena AI nowych przedmiotów
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kpcznsk
+WorkingDirectory=/var/www/library_app
+ExecStart=/var/www/library_app/venv/bin/python manage.py wycen --budzet 1

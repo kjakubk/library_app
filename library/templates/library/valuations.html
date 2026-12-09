@@ -1,0 +1,135 @@
+{% extends 'library/base.html' %}
+{% load humanize_pl %}
+
+{% block title %}Wyceny AI - Kolekcje{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Wyceny AI</h1>
+            <p class="text-muted small mb-0">
+                Claude ({{ model_name }}) rozpoznaje przedmiot ze zdjęć i opisu, szuka porównywalnych ofert w Polsce i szacuje wartość rynkową.
+                Kolekcje: {{ collections|join:", " }}. Twoje ceny zmieniają się dopiero po akceptacji.
+            </p>
+        </div>
+        <div class="small text-muted text-end ms-auto">
+            Koszt w tym miesiącu: <strong class="text-body">{{ cost_month|floatformat:2 }} USD</strong><br>
+            łącznie: {{ cost_total|floatformat:2 }} USD
+        </div>
+    </div>
+
+    {% if not configured %}
+        <div class="alert alert-warning rounded-4">
+            <i class="bi bi-key me-1"></i><strong>Brak klucza API.</strong>
+            Utwórz klucz na <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>
+            (kredyty API z planu Max), dopisz na serwerze do <code>.env</code>: <code>ANTHROPIC_API_KEY=…</code> i zrestartuj aplikację.
+        </div>
+    {% endif %}
+
+    {% if running %}
+        <div class="alert alert-info rounded-4 d-flex align-items-center gap-3">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <div class="flex-grow-1">
+                Wycena w toku: <strong>{{ running.done }} / {{ running.total }}</strong> · wydano {{ running.spent|floatformat:2 }} USD
+                <div class="progress mt-2" style="height: 6px;"><div class="progress-bar" style="width: {% widthratio running.done running.total 100 %}%"></div></div>
+            </div>
+            <a href="" class="btn btn-sm btn-outline-secondary">Odśwież</a>
+        </div>
+    {% elif todo_count %}
+        <div class="card bg-body border rounded-4 mb-4">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                <div class="flex-grow-1">
+                    <strong>{{ todo_count }}</strong> przedmiotów bez wyceny · szacunkowo ~{{ todo_cost|floatformat:2 }} USD
+                    <div class="small text-muted">Limit jednego uruchomienia: {{ budget|floatformat:2 }} USD — po jego osiągnięciu wycena się zatrzymuje.</div>
+                </div>
+                <form method="POST" action="{% url 'valuation_run' %}" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <button type="submit" name="limit" value="3" class="btn btn-outline-secondary" {% if not configured %}disabled{% endif %}>Na próbę: 3</button>
+                    <button type="submit" class="btn btn-primary" {% if not configured %}disabled{% endif %}
+                            onclick="return confirm('Wycenić {{ todo_count }} przedmiotów? Szacunkowy koszt ~{{ todo_cost|floatformat:2 }} USD.');">
+                        <i class="bi bi-stars me-1"></i>Wyceń wszystkie
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if pending %}
+        <form method="POST" action="{% url 'valuation_bulk' %}" id="bulkValuations">
+            {% csrf_token %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <h2 class="h6 fw-bold mb-0 me-2">Do przejrzenia ({{ pending|length }})</h2>
+                <span class="small text-muted">AI: <strong class="text-body">{{ pending_sum|zl }}</strong>{% if own_sum %} · Twoje ceny: {{ own_sum|zl }}{% endif %}</span>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.querySelectorAll('.val-check').forEach(c => c.checked = !c.checked)">Zaznacz wszystkie</button>
+                    <button type="submit" name="action" value="accept" class="btn btn-sm btn-success" onclick="return confirm('Przyjąć zaznaczone wyceny jako ceny przedmiotów?');">Przyjmij zaznaczone</button>
+                    <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger">Odrzuć zaznaczone</button>
+                </div>
+            </div>
+        </form>
+        <div class="d-flex flex-column gap-3 mb-4">
+            {% for r in pending %}
+                <div class="card bg-body border rounded-4">
+                    <div class="card-body d-flex flex-wrap flex-md-nowrap gap-3">
+                        <div class="d-flex align-items-start gap-2">
+                            <input type="checkbox" class="form-check-input val-check mt-1" name="ids" value="{{ r.v.pk }}" form="bulkValuations" aria-label="Zaznacz {{ r.title }}">
+                            {% if r.thumb %}<img src="{{ r.thumb }}" alt="" class="rounded-3" style="width: 88px; height: 88px; object-fit: cover;">{% else %}<span class="rounded-3 bg-body-secondary d-inline-flex align-items-center justify-content-center" style="width: 88px; height: 88px;"><i class="bi bi-image text-muted"></i></span>{% endif %}
+                        </div>
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="d-flex flex-wrap align-items-baseline gap-2">
+                                <a href="{{ r.url }}" class="fw-semibold text-body">{{ r.title }}</a>
+                                {% if r.v.identified_as %}<span class="small text-muted">· rozpoznano: {{ r.v.identified_as }}</span>{% endif %}
+                            </div>
+                            <div class="d-flex flex-wrap align-items-baseline gap-3 my-1">
+                                <span class="fs-5 fw-bold">{{ r.v.estimate|zl }}</span>
+                                <span class="small text-muted">przedział {{ r.v.range_text }}</span>
+                                <span class="badge rounded-pill {% if r.v.confidence == 'high' %}text-bg-success{% elif r.v.confidence == 'medium' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">pewność {{ r.v.get_confidence_display }}</span>
+                                {% if r.own_price %}<span class="small">Twoja cena: {{ r.own_price|zl }}{% if r.diff_pct is not None %} <span class="{% if r.diff_pct > 0 %}text-success{% else %}text-danger{% endif %}">({% if r.diff_pct > 0 %}+{% endif %}{{ r.diff_pct }}%)</span>{% endif %}</span>{% else %}<span class="small text-muted">Brak Twojej ceny</span>{% endif %}
+                            </div>
+                            {% if r.v.summary %}<p class="small mb-1">{{ r.v.summary }}</p>{% endif %}
+                            {% if r.v.sources %}
+                                <div class="small text-muted text-truncate">Źródła:
+                                    {% for s in r.v.sources|slice:":4" %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" title="{{ s.title }}">{{ s.url|cut:"https://"|cut:"www."|truncatechars:38 }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+                                </div>
+                            {% endif %}
+                            <div class="small text-muted mt-1">{{ r.v.created_at|date:"d.m.Y H:i" }} · {{ r.v.searches }} wyszukiwań · {{ r.v.images_sent }} zdjęć · {{ r.v.cost_usd|floatformat:3 }} USD</div>
+                        </div>
+                        <div class="d-flex flex-md-column gap-2 align-self-center">
+                            <form method="POST" action="{% url 'valuation_accept' r.v.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-success w-100"><i class="bi bi-check2 me-1"></i>Przyjmij</button></form>
+                            <form method="POST" action="{% url 'valuation_reject' r.v.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-secondary w-100">Odrzuć</button></form>
+                            {% if r.meta and r.obj %}
+                            <form method="POST" action="{% url 'valuation_run' %}">{% csrf_token %}<input type="hidden" name="key" value="{{ r.meta.key }}"><input type="hidden" name="pk" value="{{ r.obj.pk }}">
+                                <button type="submit" class="btn btn-sm btn-link w-100" {% if not configured %}disabled{% endif %}>Wyceń ponownie</button></form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif not running %}
+        <div class="empty-state text-center py-4"><i class="bi bi-stars fs-1 text-muted"></i><h5 class="mt-2">Nic do przejrzenia</h5><p class="text-muted small">{% if todo_count %}Uruchom wycenę przyciskiem powyżej.{% else %}Wszystkie przedmioty mają wyceny.{% endif %}</p></div>
+    {% endif %}
+
+    {% if errors %}
+        <h2 class="h6 fw-bold mt-4">Nieudane</h2>
+        <ul class="list-unstyled small">
+            {% for r in errors %}<li class="py-1 border-bottom"><a href="{{ r.url }}">{{ r.title }}</a> — <span class="text-danger">{{ r.v.error|truncatechars:160 }}</span> <span class="text-muted">({{ r.v.created_at|date:"d.m H:i" }})</span></li>{% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if recent %}
+        <h2 class="h6 fw-bold mt-4">Ostatnio przejrzane</h2>
+        <ul class="list-unstyled small mb-0">
+            {% for r in recent %}
+                <li class="d-flex align-items-center gap-2 py-1 border-bottom">
+                    <span class="badge {% if r.v.status == 'accepted' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ r.v.get_status_display }}</span>
+                    <a href="{{ r.url }}">{{ r.title }}</a> <span class="text-muted">{{ r.v.estimate|zl }}{% if r.v.status == 'accepted' and r.v.previous_price %} (było: {{ r.v.previous_price }}){% endif %}</span>
+                    <form method="POST" action="{% url 'valuation_undo' r.v.pk %}" class="ms-auto">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm p-0">Cofnij</button></form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>
+{% if running %}<script>setTimeout(function () { location.reload(); }, 15000);</script>{% endif %}
+{% endblock %}

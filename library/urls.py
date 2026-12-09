@@ -1,7 +1,7 @@
 from django.urls import path
 from . import views
 from .views_search import global_search, book_isbn_diagnostics, duplicates_check
-from . import views_export, views_loans, views_wishlist
+from . import views_export, views_loans, views_valuation, views_wishlist
 
 
 urlpatterns = [
@@ -82,6 +82,12 @@ urlpatterns = [
     # ==========================================
     # WYPOŻYCZENIA I EKSPORT
     # ==========================================
+    path('wyceny/', views_valuation.valuation_list, name='valuation_list'),
+    path('wyceny/uruchom/', views_valuation.valuation_run, name='valuation_run'),
+    path('wyceny/zbiorczo/', views_valuation.valuation_bulk, name='valuation_bulk'),
+    path('wyceny/<int:pk>/przyjmij/', views_valuation.valuation_accept, name='valuation_accept'),
+    path('wyceny/<int:pk>/odrzuc/', views_valuation.valuation_reject, name='valuation_reject'),
+    path('wyceny/<int:pk>/cofnij/', views_valuation.valuation_undo, name='valuation_undo'),
     path('lista-zyczen/', views_wishlist.wishlist, name='wishlist'),
     path('lista-zyczen/<int:pk>/kupione/', views_wishlist.wishlist_acquired, name='wishlist_acquired'),
     path('lista-zyczen/<int:pk>/przywroc/', views_wishlist.wishlist_restore, name='wishlist_restore'),

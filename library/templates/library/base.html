@@ -62,6 +62,9 @@
         <a href="{% url 'loan_list' %}" class="nav-link-app {% if '/kolekcje/wypozyczenia/' in request.path %}active{% endif %}">
             <i class="bi bi-person-up"></i> Wypożyczenia {% if nav_active_loans %}<span class="count">{{ nav_active_loans }}</span>{% endif %}
         </a>
+        <a href="{% url 'valuation_list' %}" class="nav-link-app {% if '/kolekcje/wyceny/' in request.path %}active{% endif %}">
+            <i class="bi bi-stars"></i> Wyceny AI {% if nav_valuations %}<span class="count">{{ nav_valuations }}</span>{% endif %}
+        </a>
         <a href="{% url 'wishlist' %}" class="nav-link-app {% if '/kolekcje/lista-zyczen/' in request.path %}active{% endif %}">
             <i class="bi bi-bag-heart"></i> Lista życzeń {% if nav_wishlist %}<span class="count">{{ nav_wishlist }}</span>{% endif %}
         </a>

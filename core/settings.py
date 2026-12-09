@@ -255,6 +255,16 @@ LOGGING = {
     },
 }
 
+# Wycena AI (Claude API + wyszukiwanie w internecie) — klucz z platform.claude.com
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '').strip()
+AI_VALUATION_MODEL = os.getenv('AI_VALUATION_MODEL', 'claude-haiku-5-5')
+AI_VALUATION_COLLECTIONS = [c.strip() for c in os.getenv('AI_VALUATION_COLLECTIONS', 'porcelain,antique').split(',') if c.strip()]
+AI_VALUATION_BUDGET_USD = float(os.getenv('AI_VALUATION_BUDGET_USD', '5'))  # limit na jedno uruchomienie
+# Cennik (USD) do liczenia kosztów — Haiku 5.5: 0,10 / 0,50 USD za mln tokenów, wyszukiwanie 10 USD / 1000
+AI_PRICE_INPUT_PER_MTOK = float(os.getenv('AI_PRICE_INPUT_PER_MTOK', '0.10'))
+AI_PRICE_OUTPUT_PER_MTOK = float(os.getenv('AI_PRICE_OUTPUT_PER_MTOK', '0.50'))
+AI_PRICE_PER_SEARCH = float(os.getenv('AI_PRICE_PER_SEARCH', '0.01'))
+
 # Podkład mapy zdjęć (opcjonalnie inny serwer kafelków, np. https://{s}.tile.example.org/{z}/{x}/{y}.png)
 MAP_TILE_URL = os.getenv('MAP_TILE_URL', '')
 MAP_TILE_ATTRIBUTION = os.getenv('MAP_TILE_ATTRIBUTION', '')
@@ -280,6 +290,7 @@ if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
     MEDIA_ROOT = _tempfile.mkdtemp(prefix='gabinet-test-media-')
     NEXTCLOUD_URL = NEXTCLOUD_USER = NEXTCLOUD_APP_PASSWORD = ''
     IMMICH_URL = IMMICH_API_KEY = ''
+    ANTHROPIC_API_KEY = ''
     LOGGING['loggers']['django.request']['handlers'] = ['console']
     SECURE_SSL_REDIRECT = False
     # Testy (także na serwerze przed collectstatic) nie potrzebują manifestu plików statycznych

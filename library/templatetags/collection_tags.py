@@ -89,3 +89,17 @@ def loan_panel(context, obj):
         'request': request,
         'csrf_token': context.get('csrf_token'),
     }
+
+
+@register.inclusion_tag('library/partials/valuation_panel.html', takes_context=True)
+def valuation_panel(context, obj):
+    """Ostatnia wycena AI przedmiotu i przycisk „Wyceń” (tylko dla kolekcji objętych wyceną)."""
+    from django.conf import settings
+    from ..valuation import latest_for
+    from ..views_loans import collection_for_model
+    meta = collection_for_model(type(obj)) if obj is not None else None
+    if not meta or meta['key'] not in settings.AI_VALUATION_COLLECTIONS or not getattr(obj, 'pk', None):
+        return {'show': False}
+    return {'show': True, 'v': latest_for(obj), 'key': meta['key'], 'obj': obj,
+            'configured': bool(settings.ANTHROPIC_API_KEY),
+            'request': context.get('request'), 'csrf_token': context.get('csrf_token')}
