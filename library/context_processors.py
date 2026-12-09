@@ -28,6 +28,7 @@ def navigation(request):
         'nav_total_items': sum(counts.values()),
         'nav_active_loans': active_loans,
         'nav_wishlist': _wishlist_count(),
+        'nav_valuations': _pending_valuations(),
     }
 
 
@@ -38,5 +39,15 @@ def _wishlist_count():
         from .models import WishlistItem
         count = WishlistItem.objects.filter(acquired_on__isnull=True).count()
         cache.set('nav_wishlist', count, 60)
+    return count
+
+
+def _pending_valuations():
+    from django.core.cache import cache
+    count = cache.get('nav_valuations')
+    if count is None:
+        from .models import Valuation
+        count = Valuation.objects.filter(status='pending').count()
+        cache.set('nav_valuations', count, 60)
     return count
 

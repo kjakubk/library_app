@@ -46,8 +46,9 @@ class OwnershipInfo(models.Model):
     purchase_place = models.CharField(max_length=200, blank=True, default='', verbose_name="Miejsce zakupu (sklep, Allegro, OLX, prezent…)")
     purchase_price = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, verbose_name="Cena zakupu (PLN)")
     storage_location = models.CharField(max_length=200, blank=True, default='', verbose_name="Miejsce w domu (pokój, regał, pudło)")
-    # Usunięcie przedmiotu usuwa też jego historię wypożyczeń.
+    # Usunięcie przedmiotu usuwa też jego historię wypożyczeń i wycen.
     loans = GenericRelation('Loan')
+    valuations = GenericRelation('Valuation')
 
     class Meta:
         abstract = True
@@ -618,4 +619,60 @@ class WishlistItem(models.Model):
     def duplicate_data(self):
         mapping = self.FORM_FIELDS.get(self.collection, {})
         return {target: getattr(self, source) for source, target in mapping.items()}
+
+
+# ==========================================
+# WYCENY AI (Claude + wyszukiwanie w internecie)
+# ==========================================
+
+class Valuation(models.Model):
+    """Szacunkowa wartość rynkowa przedmiotu — osobno od ceny wpisanej ręcznie, z historią."""
+    STATUS_CHOICES = [
+        ('pending', 'Do przejrzenia'),
+        ('accepted', 'Zaakceptowana'),
+        ('rejected', 'Odrzucona'),
+        ('error', 'Błąd'),
+    ]
+    CONFIDENCE_CHOICES = [('low', 'niska'), ('medium', 'średnia'), ('high', 'wysoka')]
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    item = GenericForeignKey('content_type', 'object_id')
+
+    estimate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="Najbardziej prawdopodobna wartość (PLN)")
+    estimate_low = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="Od (PLN)")
+    estimate_high = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="Do (PLN)")
+    confidence = models.CharField(max_length=10, choices=CONFIDENCE_CHOICES, blank=True, default='', verbose_name="Pewność")
+    identified_as = models.CharField(max_length=300, blank=True, default='', verbose_name="Rozpoznano jako")
+    summary = models.TextField(blank=True, default='', verbose_name="Uzasadnienie")
+    sources = models.JSONField(default=list, blank=True, verbose_name="Źródła")
+
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending', db_index=True)
+    error = models.TextField(blank=True, default='')
+    previous_price = models.CharField(max_length=50, blank=True, default='', verbose_name="Cena przed akceptacją")
+
+    model_name = models.CharField(max_length=60, blank=True, default='')
+    searches = models.PositiveIntegerField(default=0)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=8, decimal_places=4, default=0)
+    images_sent = models.PositiveSmallIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Wycena AI"
+        verbose_name_plural = "Wyceny AI"
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['content_type', 'object_id', '-created_at'])]
+
+    def __str__(self):
+        return f"{self.item} — {self.estimate} zł"
+
+    @property
+    def range_text(self):
+        if self.estimate_low is not None and self.estimate_high is not None and self.estimate_low != self.estimate_high:
+            return f"{self.estimate_low:.0f}–{self.estimate_high:.0f} zł"
+        return f"{self.estimate:.0f} zł" if self.estimate is not None else "—"
 
