@@ -41,7 +41,25 @@ def global_search(request):
             'more_url': f"{reverse(c['list_url'])}?{urlencode({'q': query})}",
             'items': items,
         })
+    groups += _genealogy_group(query)
     return JsonResponse({'query': query, 'groups': groups})
+
+
+def _genealogy_group(query):
+    from genealogy.models import Person
+    from genealogy.services import portrait_url
+    qs = Person.objects.select_related('birth_place')
+    for word in query.split()[:4]:
+        qs = qs.filter(Q(given_names__icontains=word) | Q(surname__icontains=word) | Q(birth_surname__icontains=word) | Q(nickname__icontains=word))
+    people = list(qs.order_by('surname', 'given_names')[:PER_COLLECTION])
+    if not people:
+        return []
+    return [{
+        'key': 'family', 'name': 'Drzewo genealogiczne', 'icon': 'bi-diagram-3',
+        'more_url': f"{reverse('genealogy_people')}?{urlencode({'q': query})}",
+        'items': [{'title': p.full_name, 'meta': ' · '.join(x for x in (p.years, p.birth_place.short if p.birth_place else '') if x),
+                   'catalog_no': '', 'url': reverse('genealogy_person', args=[p.pk]), 'thumb': portrait_url(p, 120)} for p in people],
+    }]
 
 
 @login_required

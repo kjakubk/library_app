@@ -1,0 +1,61 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pl" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ tree_settings.title }} — {{ person.full_name }}</title>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/family-tree.css' %}">
+    <style>
+        @page { size: {{ paper }} {{ orientation }}; margin: 10mm; }
+        body { background: #fff; }
+        .poster-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+        .poster-head { text-align: center; padding: .5rem 0 0; }
+        .poster-head h1 { font-family: var(--font-display); font-size: 1.7rem; margin: 0; }
+        .poster .ft-viewport { height: calc(100vh - 150px); background: #fff; cursor: default; }
+        .poster .ft-shell { border: 0; box-shadow: none; }
+        .poster .ft-toolbar, .poster .ft-zoom, .poster .ft-legend, .poster .ft-open, .poster .ft-add { display: none !important; }
+        @media print {
+            .poster-bar { display: none !important; }
+            .poster .ft-viewport { height: {% if orientation == 'portrait' %}255mm{% else %}170mm{% endif %}; }
+            .ft-card { box-shadow: none; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="acc-family poster">
+    <form class="poster-bar" method="GET">
+        <input type="hidden" name="osoba" value="{{ person.pk }}">
+        <strong class="me-2"><i class="bi bi-printer me-1"></i>Plakat</strong>
+        <select name="widok" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option value="rodzina" {% if mode == 'family' %}selected{% endif %}>Przodkowie (widok rodzinny)</option>
+            <option value="wachlarz" {% if mode == 'fan' %}selected{% endif %}>Wachlarz</option>
+            <option value="potomkowie" {% if mode == 'desc' %}selected{% endif %}>Potomkowie</option>
+        </select>
+        <select name="pokolenia" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option value="3" {% if gens == '3' %}selected{% endif %}>3 pokolenia</option>
+            <option value="5" {% if gens == '5' %}selected{% endif %}>5 pokoleń</option>
+            <option value="8" {% if gens == '8' %}selected{% endif %}>8 pokoleń</option>
+            <option value="all" {% if gens == 'all' %}selected{% endif %}>Wszystkie</option>
+        </select>
+        <select name="papier" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option {% if paper == 'A4' %}selected{% endif %}>A4</option><option {% if paper == 'A3' %}selected{% endif %}>A3</option>
+            <option {% if paper == 'A2' %}selected{% endif %}>A2</option><option {% if paper == 'A1' %}selected{% endif %}>A1</option>
+        </select>
+        <select name="orientacja" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option value="poziom" {% if orientation == 'landscape' %}selected{% endif %}>Poziomo</option>
+            <option value="pion" {% if orientation == 'portrait' %}selected{% endif %}>Pionowo</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-primary ms-auto" onclick="window.print()"><i class="bi bi-printer me-1"></i>Drukuj / zapisz PDF</button>
+        <a href="{% url 'genealogy_tree' %}?osoba={{ person.pk }}" class="btn btn-sm btn-outline-secondary">Wróć</a>
+    </form>
+    <div class="poster-head"><h1>{{ tree_settings.title }}</h1><div class="text-muted small">{{ person.full_name }}{% if person.years %} ({{ person.years }}){% endif %} · stan na {% now "j.m.Y" %}</div></div>
+    <div class="ft-shell" data-family-tree data-print="1" data-gens="{{ gens }}" data-mode="{{ mode }}" data-api="{% url 'genealogy_api' 0 %}" data-add-url="" data-editable="0">
+        <div class="ft-viewport"><div class="ft-stage"></div></div>
+    </div>
+    {{ tree|json_script:"treeData" }}
+    <script src="{% static 'js/family-tree.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{% extends 'library/base.html' %}
+{% block title %}Zdjęcia z Immicha · {{ person.full_name }}{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:1200px">
+    <nav class="small mb-2"><a href="{% url 'genealogy_person' person.pk %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>{{ person.full_name }}</a>{% if album %} · <a href="{% url 'genealogy_immich' person.pk %}" class="text-muted text-decoration-none">Albumy</a>{% endif %}</nav>
+    <h1 class="h3 fw-bold mb-3">Zdjęcia z Immicha{% if album %}: <span class="text-muted">{{ album.name }}</span>{% endif %}</h1>
+    {% if not configured %}
+        <div class="alert alert-info">Immich nie jest skonfigurowany (IMMICH_URL i IMMICH_API_KEY w pliku .env).</div>
+    {% elif error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% elif album %}
+        <form method="POST">
+            {% csrf_token %}<input type="hidden" name="album" value="{{ album.id }}">
+            <p class="small text-muted">Zaznacz zdjęcia (do 30 naraz) — zostaną zapisane w drzewie, w profilu: {{ person.full_name }}.</p>
+            <div class="gp-photos mb-3">
+                {% for a in album.assets %}
+                <label class="gp-photo gp-pick">
+                    <input type="checkbox" name="asset" value="{{ a.id }}" class="form-check-input">
+                    <img src="{% url 'immich_asset' a.id 'thumbnail' %}" alt="" loading="lazy">
+                    {% if a.taken %}<div class="gp-photo-cap">{{ a.taken }}</div>{% endif %}
+                </label>
+                {% empty %}<p class="text-muted">W albumie nie ma zdjęć.</p>{% endfor %}
+            </div>
+            <div class="sticky-bottom py-2" style="background:var(--paper)"><button class="btn btn-primary"><i class="bi bi-download me-1"></i>Zapisz zaznaczone w drzewie</button></div>
+        </form>
+    {% else %}
+        <div class="row g-3">
+            {% for al in albums %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <a href="?album={{ al.id }}" class="card bg-body border rounded-4 overflow-hidden text-decoration-none text-body h-100">
+                    {% if al.cover %}<img src="{% url 'immich_asset' al.cover 'thumbnail' %}" alt="" style="aspect-ratio:4/3;object-fit:cover" loading="lazy">{% endif %}
+                    <div class="p-2"><div class="fw-semibold text-truncate">{{ al.name }}</div><div class="small text-muted">{{ al.count }} zdjęć</div></div>
+                </a>
+            </div>
+            {% empty %}<p class="text-muted">Brak udostępnionych albumów.</p>{% endfor %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

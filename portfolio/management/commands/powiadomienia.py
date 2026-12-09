@@ -40,6 +40,10 @@ def collect_problems():
         lines = [f"• {d['title']} — {d['loan'].borrower} (termin {d['loan'].due_on:%d.%m})" for d in map(describe_loan, overdue[:10])]
         problems.append('Po terminie zwrotu:\n' + '\n'.join(lines))
 
+    births = family_birthdays(today)
+    if births:
+        problems.append('Urodziny w rodzinie 🎂\n' + '\n'.join(f'• {line}' for line in births))
+
     try:
         free_gb = shutil.disk_usage(settings.MEDIA_ROOT).free / 1e9
         if free_gb < DISK_MIN_FREE_GB:
@@ -47,6 +51,19 @@ def collect_problems():
     except OSError:
         pass
     return problems
+
+
+def family_birthdays(today):
+    """Urodziny żyjących krewnych (dziś i jutro) z drzewa genealogicznego — gdy włączone w ustawieniach drzewa."""
+    try:
+        from genealogy.analysis import anniversaries
+        from genealogy.models import TreeSettings
+        if not TreeSettings.get().notify_birthdays:
+            return []
+        return [(a['text'] + (' — jutro' if a['offset'] else ' — dziś')) for a in anniversaries(today, days_ahead=1)
+                if a['kind'] == 'birthday']
+    except Exception:
+        return []
 
 
 class Command(BaseCommand):

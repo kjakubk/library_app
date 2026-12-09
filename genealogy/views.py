@@ -8,7 +8,7 @@ from collections import OrderedDict
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import F, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -27,6 +27,7 @@ RELATIONS = OrderedDict([
     ('dziecko', 'dziecko'), ('rodzenstwo', 'brata / siostrę'),
 ])
 IMPORT_STATUS = 'genealogy_import'
+MODES = {'wachlarz': 'fan', 'potomkowie': 'desc', 'rodzina': 'family'}
 
 
 # ------------------------------------------------------------------ pomocnicze
@@ -52,6 +53,7 @@ def _public_settings(token):
 def _profile_context(person, viewer):
     """Wspólne dane profilu (prywatnego i publicznego)."""
     parents = [p for p in person.parents()]
+    my_parents = set(p.pk for p in parents)
     families = []
     for fam in person.own_families:
         partner = fam.other(person)
@@ -62,7 +64,7 @@ def _profile_context(person, viewer):
             kids.append((link, n))
         families.append({'family': fam, 'partner': services.node(partner, viewer) if partner else None, 'children': kids,
                          'marriage': '' if (viewer.public and partner and viewer.hidden(partner)) else fam.marriage_display})
-    media = list(person.media.all())
+    media = list(Media.objects.filter(Q(person=person) | Q(people=person)).distinct().prefetch_related('people'))
     places = []
     for label, place in (('Urodzenie', person.birth_place), ('Śmierć', person.death_place), ('Pochówek', person.burial_place)):
         if place and place.lat is not None:
@@ -73,7 +75,7 @@ def _profile_context(person, viewer):
     return {
         'person': person,
         'parents': [dict(services.node(p, viewer), label={'M': 'Ojciec', 'F': 'Matka'}.get(p.sex, 'Rodzic')) for p in parents],
-        'siblings': [services.node(s, viewer) for s in person.siblings()],
+        'siblings': [dict(services.node(s, viewer), half=set(x.pk for x in s.parents()) != my_parents) for s in person.siblings()],
         'families': families,
         'timeline': services.timeline(person, viewer),
         'photos': [m for m in media if m.kind == 'photo' and m.is_image],
@@ -82,7 +84,25 @@ def _profile_context(person, viewer):
         'portrait': services.portrait_url(person, 480),
         'viewer': viewer,
         'is_home': TreeSettings.get().home_person_id == person.pk,
+        'home_relation': _home_relation(person, viewer),
     }
+
+
+def _home_relation(person, viewer):
+    """„Dla osoby startowej to: pradziadek” — na profilu (bez publicznego widoku, bo to układ prywatny)."""
+    home_id = TreeSettings.get().home_person_id
+    if viewer.public or not home_id or home_id == person.pk:
+        return None
+    from .graph import Graph
+    from .kinship import relationship
+    g = Graph()
+    if home_id not in g.people:
+        return None
+    rel = relationship(g, home_id, person.pk)
+    if rel['kind'] == 'none':
+        return None
+    return {'name': rel['name'], 'home': g.people[home_id],
+            'url': reverse('genealogy_kinship') + f'?a={home_id}&b={person.pk}'}
 
 
 def _add_child(family, child, relation='birth'):
@@ -159,11 +179,11 @@ def _spawn_import(path, photos):
 def tree(request):
     person = _person_or_default(request)
     tree_settings = TreeSettings.get()
-    ctx = {'tree_settings': tree_settings, 'person': person, 'mode': 'fan' if request.GET.get('widok') == 'wachlarz' else 'family',
+    ctx = {'tree_settings': tree_settings, 'person': person, 'mode': MODES.get(request.GET.get('widok'), 'family'),
            'people_count': Person.objects.count(), 'import_status': read_status(IMPORT_STATUS),
            'truncated': truncated_names()}
     if person:
-        ctx['tree'] = services.tree_data(person, services.Viewer.private())
+        ctx['tree'] = services.tree_data(person, services.Viewer.private(), **_tree_args(request))
     return render(request, 'genealogy/tree.html', ctx)
 
 
@@ -189,9 +209,15 @@ def set_home(request, pk):
     return redirect(safe_next_url(request, reverse('genealogy_tree')))
 
 
+def _tree_args(request):
+    fam = request.GET.get('rodzina', '')
+    return {'parent_family': int(fam) if fam.isdigit() else None,
+            'with_descendants': request.GET.get('widok') == 'potomkowie'}
+
+
 def tree_api(request, pk):
     person = get_object_or_404(Person, pk=pk)
-    return JsonResponse(services.tree_data(person, services.Viewer.private()))
+    return JsonResponse(services.tree_data(person, services.Viewer.private(), **_tree_args(request)))
 
 
 def public_tree(request, token):
@@ -201,15 +227,15 @@ def public_tree(request, token):
     if person is None:
         raise Http404
     return render(request, 'genealogy/public_tree.html', {
-        'tree_settings': tree_settings, 'tree': services.tree_data(person, viewer),
-        'mode': 'fan' if request.GET.get('widok') == 'wachlarz' else 'family', 'token': token,
+        'tree_settings': tree_settings, 'tree': services.tree_data(person, viewer, **_tree_args(request)),
+        'mode': MODES.get(request.GET.get('widok'), 'family'), 'token': token,
     })
 
 
 def public_api(request, token, pk):
     tree_settings = _public_settings(token)
     person = get_object_or_404(Person, pk=pk)
-    return JsonResponse(services.tree_data(person, services.Viewer.for_token(tree_settings)))
+    return JsonResponse(services.tree_data(person, services.Viewer.for_token(tree_settings), **_tree_args(request)))
 
 
 def public_person(request, token, pk):
@@ -226,28 +252,50 @@ def public_person(request, token, pk):
 
 # ------------------------------------------------------------------ osoby
 
+PEOPLE_SORTS = {
+    'nazwisko': ('surname', 'given_names', 'birth_sort'),
+    'imie': ('given_names', 'surname'),
+    'urodzenie': (F('birth_sort').asc(nulls_last=True), 'surname'),
+    '-urodzenie': (F('birth_sort').desc(nulls_last=True), 'surname'),
+    'miejsce': (F('birth_place__name').asc(nulls_last=True), 'surname'),
+    'dodano': ('-created_at',),
+}
+
+
 def people(request):
+    from django.core.paginator import Paginator
     q = (request.GET.get('q') or '').strip()
     letter = (request.GET.get('litera') or '').strip()[:1].upper()
-    qs = Person.objects.select_related('birth_place', 'death_place').order_by('surname', 'given_names', 'birth_sort')
+    sort = request.GET.get('sort') if request.GET.get('sort') in PEOPLE_SORTS else 'nazwisko'
+    qs = Person.objects.select_related('birth_place').order_by(*PEOPLE_SORTS[sort])
     if q:
-        for word in q.split():
+        for word in q.split()[:5]:
             qs = qs.filter(Q(given_names__icontains=word) | Q(surname__icontains=word) | Q(birth_surname__icontains=word)
                            | Q(nickname__icontains=word) | Q(birth_place__name__icontains=word))
+    if letter:
+        qs = qs.filter(Q(surname__startswith=letter) | Q(surname__startswith=letter.lower())
+                       | Q(birth_surname__startswith=letter) | Q(birth_surname__startswith=letter.lower()))
     # Indeks nazwisk (z nazwiskami rodowymi) — w Pythonie, żeby polskie litery liczyły się poprawnie
     surnames = {}
-    for s, b in Person.objects.values_list('surname', 'birth_surname'):
-        for name in {s, b}:
+    for s_, b_ in Person.objects.values_list('surname', 'birth_surname'):
+        for name in {s_, b_}:
             if name:
                 surnames[name] = surnames.get(name, 0) + 1
-    letters = sorted({n[0].upper() for n in surnames})
-    if letter:
-        qs = [p for p in qs if (p.surname[:1].upper() == letter or p.birth_surname[:1].upper() == letter)]
+    letters = sorted({n[0].upper() for n in surnames}, key=lambda c: (c.translate(PL_ORDER), c))
+    page = Paginator(qs, 60).get_page(request.GET.get('strona'))
+    params = request.GET.copy()
+    params.pop('strona', None)
     return render(request, 'genealogy/people.html', {
-        'people': qs, 'q': q, 'letter': letter, 'letters': letters,
+        'page': page, 'people': page.object_list, 'q': q, 'letter': letter, 'letters': letters, 'sort': sort,
         'surnames': sorted(surnames.items(), key=lambda kv: (-kv[1], kv[0]))[:40],
-        'total': Person.objects.count(),
+        'total': Person.objects.count(), 'query': params.urlencode(),
+        'sorts': [('nazwisko', 'Nazwisko'), ('imie', 'Imię'), ('urodzenie', 'Najstarsi'), ('-urodzenie', 'Najmłodsi'),
+                  ('miejsce', 'Miejsce urodzenia'), ('dodano', 'Ostatnio dodane')],
     })
+
+
+# Kolejność polskiego alfabetu dla indeksu liter: Ą po A, Ć po C…
+PL_ORDER = str.maketrans({'Ą': 'A~', 'Ć': 'C~', 'Ę': 'E~', 'Ł': 'L~', 'Ń': 'N~', 'Ó': 'O~', 'Ś': 'S~', 'Ź': 'Z~', 'Ż': 'Z~~'})
 
 
 def person_detail(request, pk):
@@ -423,24 +471,173 @@ def media_portrait(request, pk):
     return redirect('genealogy_person', pk=media.person_id)
 
 
+@require_POST
+def media_people(request, pk):
+    media = get_object_or_404(Media, pk=pk)
+    back = request.POST.get('osoba') or media.person_id
+    pid = request.POST.get('dodaj', '')
+    if pid.isdigit():
+        other = Person.objects.filter(pk=pid).first()
+        if other and other.pk != media.person_id:
+            media.people.add(other)
+            messages.success(request, f'Oznaczono na zdjęciu: {other.full_name}.')
+    rm = request.POST.get('usun', '')
+    if rm.isdigit():
+        media.people.remove(int(rm))
+    return redirect(reverse('genealogy_person', args=[back]) + '#media')
+
+
+def immich_pick(request, pk):
+    """Dodawanie zdjęć do profilu prosto z Immicha: albumy → zdjęcia → zaznacz → zapisz."""
+    from portfolio import immich
+    person = get_object_or_404(Person, pk=pk)
+    ctx = {'person': person, 'configured': immich.is_configured()}
+    album_id = request.GET.get('album') or request.POST.get('album') or ''
+    try:
+        if request.method == 'POST':
+            from django.core.files.base import ContentFile
+            from portfolio.immich_import import _image_bytes
+            ids = request.POST.getlist('asset')[:30]
+            immich.album_assets(album_id)  # uprawnienia: tylko zdjęcia z udostępnionych albumów
+            added = 0
+            for asset_id in ids:
+                if not immich.asset_allowed(asset_id) or person.media.filter(source_url=f'immich:{asset_id}').exists():
+                    continue
+                info = immich.asset_info(asset_id)
+                if (info.get('type') or 'IMAGE') != 'IMAGE':
+                    continue
+                content, filename = _image_bytes(asset_id, info.get('originalFileName'))
+                media = Media(person=person, kind='photo', source_url=f'immich:{asset_id}',
+                              date=(info.get('localDateTime') or info.get('fileCreatedAt') or '')[:4])
+                media.file.save(f'immich_{person.pk}_{filename}', ContentFile(content), save=True)
+                added += 1
+            messages.success(request, f'Dodano zdjęć z Immicha: {added}.')
+            return redirect(reverse('genealogy_person', args=[person.pk]) + '#media')
+        if ctx['configured']:
+            if album_id:
+                ctx['album'] = immich.album_assets(album_id)
+                ctx['album']['assets'] = [a for a in ctx['album']['assets'] if a['type'] == 'IMAGE'][:600]
+            else:
+                ctx['albums'] = immich.list_albums()
+    except immich.ImmichError as exc:
+        ctx['error'] = str(exc)
+    return render(request, 'genealogy/immich_pick.html', ctx)
+
+
 # ------------------------------------------------------------------ mapa
 
 def places_map(request):
-    places = (Place.objects.filter(lat__isnull=False, lon__isnull=False)
-              .annotate(n=Count('births', distinct=True) + Count('deaths', distinct=True) + Count('burials', distinct=True) + Count('events', distinct=True)))
+    """Wszystkie miejsca ze współrzędnymi i osoby z nimi związane — kilka zapytań niezależnie od wielkości drzewa."""
+    places = {p.pk: p for p in Place.objects.filter(lat__isnull=False, lon__isnull=False)}
+    names = {}
+    links = {}  # (osoba, miejsce) → [co]
+    for pid, g_, s_, bp, dp, up in Person.objects.values_list('id', 'given_names', 'surname', 'birth_place_id', 'death_place_id', 'burial_place_id'):
+        names[pid] = ' '.join(x for x in (g_, s_) if x) or '(bez imienia)'
+        for what, place_id in (('ur.', bp), ('zm.', dp), ('poch.', up)):
+            if place_id in places:
+                links.setdefault((pid, place_id), []).append(what)
+    for pid, place_id, etype in Event.objects.filter(place_id__in=list(places)).values_list('person_id', 'place_id', 'type'):
+        links.setdefault((pid, place_id), []).append(dict(Event.TYPE_CHOICES).get(etype, 'wydarzenie').lower())
+    counts = {}
     points = []
-    for place in places:
-        people_here = OrderedDict()
-        for p in Person.objects.filter(Q(birth_place=place) | Q(death_place=place) | Q(burial_place=place) | Q(events__place=place)).distinct()[:60]:
-            what = [w for w, f in (('ur.', p.birth_place_id), ('zm.', p.death_place_id), ('poch.', p.burial_place_id)) if f == place.pk]
-            people_here[p.pk] = {'lat': place.lat, 'lon': place.lon, 'title': f'{p.full_name} — {place.short}',
-                                 'date': ' '.join(what) or 'wydarzenie', 'url': reverse('genealogy_person', args=[p.pk]), 'thumb': ''}
-        points += list(people_here.values())
-    missing = Place.objects.filter(lat__isnull=True).count()
+    for (pid, place_id), what in links.items():
+        place = places[place_id]
+        counts[place_id] = counts.get(place_id, 0) + 1
+        points.append({'lat': place.lat, 'lon': place.lon, 'title': f'{names.get(pid, "?")} — {place.short}',
+                       'date': ', '.join(dict.fromkeys(what)), 'url': reverse('genealogy_person', args=[pid]), 'thumb': ''})
+    top = sorted(((places[k], n) for k, n in counts.items()), key=lambda x: (-x[1], x[0].name))[:60]
     return render(request, 'genealogy/map.html', {
-        'points': points, 'places': places.order_by('-n', 'name')[:60], 'missing': missing,
+        'points': points, 'places': [{'name': p.name, 'short': p.short, 'n': n} for p, n in top],
+        'missing': Place.objects.filter(lat__isnull=True).count(),
         'map_tile_url': getattr(settings, 'MAP_TILE_URL', ''), 'map_tile_attr': getattr(settings, 'MAP_TILE_ATTR', ''),
     })
+
+
+# ------------------------------------------------------------------ analizy
+
+def kinship_view(request):
+    from .graph import Graph
+    from .kinship import relationship
+    a_id, b_id = request.GET.get('a', ''), request.GET.get('b', '')
+    home = TreeSettings.get().home_person
+    a = Person.objects.filter(pk=a_id).first() if a_id.isdigit() else home
+    b = Person.objects.filter(pk=b_id).first() if b_id.isdigit() else None
+    result = None
+    if a and b:
+        g = Graph()
+        rel = relationship(g, a.pk, b.pk)
+        viewer = services.Viewer.private()
+        people = Person.objects.select_related('birth_place').in_bulk([pid for pid, _ in rel['path']])
+        result = dict(rel, steps=[{'node': services.node(people[pid], viewer), 'label': label} for pid, label in rel['path'] if pid in people])
+        back = relationship(g, b.pk, a.pk)
+        result['reverse'] = back['name']
+    return render(request, 'genealogy/kinship.html', {'a': a, 'b': b, 'result': result})
+
+
+def quality_view(request):
+    from .analysis import CHECKS, quality_issues
+    issues = quality_issues()
+    kind = request.GET.get('rodzaj', '')
+    groups = OrderedDict()
+    for key, (label, icon, level) in CHECKS.items():
+        items = [i for i in issues if i['kind'] == key]
+        if items:
+            groups[key] = {'label': label, 'icon': icon, 'level': level, 'count': len(items), 'items': items[:300 if key == kind else 25]}
+    return render(request, 'genealogy/quality.html', {'groups': groups, 'total': len([i for i in issues if i['kind'] != 'no_dates']), 'kind': kind})
+
+
+def duplicates_view(request):
+    from .analysis import duplicate_candidates
+    from .graph import Graph
+    g = Graph()
+    pairs = duplicate_candidates(g)
+    places = dict(Place.objects.values_list('id', 'name'))
+
+    def info(p):
+        return {'p': p, 'place': places.get(p.birth_place_id, ''),
+                'parents': ', '.join(g.people[x].full_name for x in g.parents(p.id)),
+                'partners': ', '.join(g.people[x].full_name for x in g.partners(p.id)),
+                'children': len(g.children(p.id))}
+    return render(request, 'genealogy/duplicates.html', {
+        'pairs': [{'a': info(a), 'b': info(b), 'score': sc, 'reasons': r} for a, b, sc, r in pairs[:100]],
+        'total': len(pairs)})
+
+
+@require_POST
+def duplicates_action(request):
+    from .merge import dismiss, merge_people
+    a = get_object_or_404(Person, pk=request.POST.get('a'))
+    b = get_object_or_404(Person, pk=request.POST.get('b'))
+    action = request.POST.get('akcja')
+    if action == 'rozne':
+        dismiss(a, b)
+        messages.info(request, f'Zapamiętano: {a.full_name} i {b.full_name} to różne osoby.')
+    elif action in ('zostaw_a', 'zostaw_b'):
+        keep, drop = (a, b) if action == 'zostaw_a' else (b, a)
+        merge_people(keep, drop)
+        messages.success(request, f'Połączono w jedną osobę: {keep.full_name}.')
+        if request.POST.get('next') == 'profil':
+            return redirect('genealogy_person', pk=keep.pk)
+    return redirect('genealogy_duplicates')
+
+
+def stats_view(request):
+    from .analysis import statistics
+    home = TreeSettings.get().home_person
+    return render(request, 'genealogy/stats.html', {'s': statistics(home_id=home.pk if home else None), 'home': home})
+
+
+def poster_view(request):
+    """Plakat do druku / PDF: całe drzewo dopasowane do kartki A3 (wydruk z przeglądarki)."""
+    person = _person_or_default(request)
+    if person is None:
+        return redirect('genealogy_tree')
+    mode = MODES.get(request.GET.get('widok'), 'family')
+    tree = services.tree_data(person, services.Viewer.private(), with_descendants=mode == 'desc')
+    return render(request, 'genealogy/poster.html', {
+        'tree': tree, 'mode': mode, 'person': person, 'tree_settings': TreeSettings.get(),
+        'gens': request.GET.get('pokolenia', '5'), 'paper': request.GET.get('papier', 'A3'),
+        'orientation': 'portrait' if request.GET.get('orientacja') == 'pion' else 'landscape'})
 
 
 # ------------------------------------------------------------------ import / eksport / ustawienia
@@ -477,7 +674,6 @@ def export_view(request):
 def settings_view(request):
     obj = TreeSettings.get()
     form = TreeSettingsForm(request.POST or None, instance=obj)
-    form.fields['home_person'].queryset = Person.objects.order_by('surname', 'given_names')
     if request.method == 'POST':
         if request.POST.get('nowy_link'):
             obj.regenerate_token()

@@ -94,15 +94,14 @@ class PersonForm(PlaceMixin, DateMixin, forms.ModelForm):
 class RelativeForm(PersonForm):
     """Nowy krewny — albo wskazanie osoby, która już jest w drzewie."""
     existing = forms.ModelChoiceField(queryset=Person.objects.none(), required=False, label='…albo wybierz osobę, która już jest w drzewie',
-                                      widget=forms.Select(attrs={'class': 'form-select'}))
+                                      widget=forms.HiddenInput())  # wybór wyszukiwarką (person-picker.js), nie listą tysięcy osób
 
     def __init__(self, *args, exclude_pk=None, **kwargs):
         super().__init__(*args, **kwargs)
-        qs = Person.objects.order_by('surname', 'given_names')
+        qs = Person.objects.all()
         if exclude_pk:
             qs = qs.exclude(pk=exclude_pk)
         self.fields['existing'].queryset = qs
-        self.fields['existing'].label_from_instance = lambda p: f'{p.full_name} ({p.years})' if p.years else p.full_name
         for name in ('given_names', 'surname'):
             self.fields[name].required = False
 
@@ -226,10 +225,11 @@ class ImportForm(forms.Form):
 class TreeSettingsForm(forms.ModelForm):
     class Meta:
         model = TreeSettings
-        fields = ['title', 'home_person', 'is_public', 'show_living']
+        fields = ['title', 'home_person', 'is_public', 'show_living', 'notify_birthdays']
         widgets = {
             'title': forms.TextInput(attrs=W),
-            'home_person': forms.Select(attrs={'class': 'form-select'}),
+            'home_person': forms.HiddenInput(),
+            'notify_birthdays': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'is_public': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'show_living': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }

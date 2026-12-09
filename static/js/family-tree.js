@@ -32,13 +32,22 @@
                 e.preventDefault();
                 self.mode = b.dataset.ftMode;
                 root.querySelectorAll('[data-ft-mode]').forEach(function (x) { x.classList.toggle('active', x === b); });
-                var url = new URL(location.href); url.searchParams.set('widok', self.mode === 'fan' ? 'wachlarz' : 'rodzina');
+                var url = new URL(location.href); url.searchParams.set('widok', MODE_PARAM[self.mode]);
                 history.replaceState(null, '', url);
-                self.render();
+                // potomkowie są wczytywane dopiero, gdy są potrzebni
+                if (self.mode === 'desc' && !self.data.descendants) self.load(self.apiFor(self.data.focus.id), false);
+                else self.render();
             });
         });
         this.gens = 'all';
         try { this.gens = localStorage.getItem('ft-gens') || 'all'; } catch (e) {}
+        if (root.dataset.print) {  // plakat: stała liczba pokoleń, zawsze całe drzewo na kartce
+            this.print = true;
+            this.gens = root.dataset.gens || 'all';
+            var refit = function () { self.fitAll = true; self.center(); };
+            window.addEventListener('beforeprint', refit);
+            window.addEventListener('afterprint', refit);
+        }
         var gensSel = root.querySelector('[data-ft-gens]');
         if (gensSel) {
             gensSel.value = this.gens;
@@ -122,7 +131,19 @@
     };
 
     TreeView.prototype.updateToolbar = function () {
-        var root = this.root, isHome = root.dataset.homeId === String(this.data.focus.id);
+        var root = this.root, isHome = root.dataset.homeId === String(this.data.focus.id), self = this;
+        var parents = root.querySelector('[data-ft-parents]');
+        if (parents) {
+            var list = this.data.parent_families || [];
+            parents.hidden = list.length < 2;
+            parents.innerHTML = list.map(function (c) {
+                return '<option value="' + c.id + '"' + (c.id === self.data.parent_family ? ' selected' : '') + '>' + esc(c.label) + '</option>';
+            }).join('');
+            if (!parents.dataset.bound) {
+                parents.dataset.bound = '1';
+                parents.addEventListener('change', function () { self.load(self.apiFor(self.data.focus.id), false, parents.value); });
+            }
+        }
         var home = root.querySelector('[data-ft-home]');
         if (home) home.hidden = !root.dataset.homeId || isHome;
         var star = root.querySelector('[data-ft-sethome]');
@@ -135,14 +156,19 @@
         }
     };
 
+    var MODE_PARAM = { family: 'rodzina', fan: 'wachlarz', desc: 'potomkowie' };
+
     TreeView.prototype.apiFor = function (id) {
         return this.root.dataset.api.replace(/\/0\/?$/, '/' + id + '/');
     };
 
-    TreeView.prototype.load = function (url, push) {
+    TreeView.prototype.load = function (url, push, parentFamily) {
         var self = this;
         this.root.classList.add('ft-loading');
-        fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
+        var u0 = new URL(url, location.href);
+        if (this.mode === 'desc') u0.searchParams.set('widok', 'potomkowie');
+        if (parentFamily) u0.searchParams.set('rodzina', parentFamily);
+        fetch(u0.toString(), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
             self.setData(data);
             if (push) {
                 var u = new URL(location.href); u.searchParams.set('osoba', data.focus.id);
@@ -170,7 +196,7 @@
         var avatar = n.photo ? '<img src="' + esc(n.photo) + '" alt="" loading="lazy">' : '<span>' + esc(n.initials || '?') + '</span>';
         el.innerHTML = '<div class="ft-avatar">' + avatar + '</div><div class="ft-text"><div class="ft-given">' + esc(n.given) +
             '</div><div class="ft-surname">' + esc(n.surname) + (n.birth_surname ? ' <small>z d. ' + esc(n.birth_surname) + '</small>' : '') +
-            '</div><div class="ft-years">' + esc(n.years) + (n.relation && n.relation !== 'birth' ? ' · <em>' + ({ adopted: 'adopcja', step: 'pasierb', foster: 'przybrane' }[n.relation] || '') + '</em>' : '') + '</div></div>' +
+            '</div><div class="ft-years">' + esc(n.years) + (n.relation && n.relation !== 'birth' ? ' · <em>' + ({ adopted: 'adopcja', step: 'pasierb', foster: 'przybrane', half: 'przyrodnie' }[n.relation] || '') + '</em>' : '') + '</div></div>' +
             (n.url ? '<a class="ft-open" href="' + esc(n.url) + '" title="Otwórz profil" aria-label="Profil: ' + esc(n.name) + '"><i class="bi bi-person-lines-fill"></i></a>' : '');
         el.setAttribute('role', 'button');
         el.tabIndex = 0;
@@ -364,6 +390,98 @@
         return 1 + Math.max(treeDepth(f, limit - 1), treeDepth(m, limit - 1));
     }
 
+    /* ------------------------------------------------------------ potomkowie */
+    // Jednostka = osoba + jej partnerzy obok. Dzieci każdego związku pod tym związkiem; rzędy „ściskane”
+    // tak jak u przodków (zachowana kolejność, minimalne przesunięcia), żeby bliskie pokolenia były zwarte.
+    function packUnits(units) {
+        // środki c_i, szerokości w_i; warunek: c_i - c_{i-1} >= (w_{i-1} + w_i) / 2
+        var off = [0];
+        for (var i = 1; i < units.length; i++) off.push(off[i - 1] + (units[i - 1].w + units[i].w) / 2);
+        var blocks = [];
+        units.forEach(function (u, i) {
+            blocks.push({ sum: u.ideal - off[i], n: 1, start: i });
+            while (blocks.length > 1) {
+                var b = blocks[blocks.length - 1], a = blocks[blocks.length - 2];
+                if (a.sum / a.n <= b.sum / b.n) break;
+                a.sum += b.sum; a.n += b.n; blocks.pop();
+            }
+        });
+        blocks.forEach(function (b) {
+            var v = b.sum / b.n;
+            for (var j = b.start; j < b.start + b.n; j++) units[j].c = v + off[j];
+        });
+    }
+
+    TreeView.prototype.renderDescendants = function () {
+        var self = this, root = this.data.descendants;
+        if (!root) return;
+        var depth = this.depthLimit(40);
+        function unitOf(n, ideal) {
+            var partners = (n.unions || []).filter(function (u) { return u.partner; }).length;
+            return { n: n, w: (1 + partners) * SLOT, ideal: ideal };
+        }
+        var row = [unitOf(root, 0)], level = 0;
+        row[0].c = 0;
+        while (row.length) {
+            var y = level * (H + GY), next = [];
+            row.forEach(function (u) {
+                // osoba po lewej, partnerzy po prawej
+                var px = u.c - u.w / 2 + SLOT / 2, k = 0;
+                u.px = px;
+                self.card(u.n, px, y, level === 0 ? 'is-focus' : '');
+                u.unions = [];
+                (u.n.unions || []).forEach(function (un) {
+                    var mid = px;
+                    if (un.partner) {
+                        k += 1;
+                        var qx = px + k * SLOT;
+                        self.card(un.partner, qx, y, 'is-partner');
+                        self.line([[px + W / 2, y + 4 * (k - 1)], [qx - W / 2, y + 4 * (k - 1)]], 'ft-couple' + (un.divorced ? ' ft-dashed' : ''));
+                        mid = (px + qx) / 2 - (k > 1 ? 0 : 0);
+                    }
+                    u.unions.push({ mid: mid, top: un.partner ? y + 4 * (k - 1) : y + H / 2, kids: [] });
+                    if (level + 1 > depth) {
+                        if ((un.children || []).length) u.more = true;
+                        return;
+                    }
+                    var kids = un.children || [], widths = kids.map(function (c) { return unitOf(c, 0).w; });
+                    var total = widths.reduce(function (a, b) { return a + b; }, 0), x = mid - total / 2;
+                    kids.forEach(function (c, i) {
+                        var unit = unitOf(c, x + widths[i] / 2);
+                        x += widths[i];
+                        unit.parentUnion = u.unions[u.unions.length - 1];
+                        unit.parentUnion.kids.push(unit);
+                        next.push(unit);
+                    });
+                });
+            });
+            if (!next.length) break;
+            packUnits(next);
+            level += 1;
+            var cy = level * (H + GY), midY = cy - H / 2 - GY / 2;
+            // łączniki: od związku w dół, belka nad dziećmi, piony do dzieci
+            row.forEach(function (u) {
+                u.unions.forEach(function (un) {
+                    if (!un.kids.length) return;
+                    var xs = un.kids.map(function (k) { return k.c - k.w / 2 + SLOT / 2; });
+                    var lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs), barMid = (lo + hi) / 2;
+                    if (Math.abs(barMid - un.mid) < 1 || (un.mid >= lo && un.mid <= hi)) {
+                        self.line([[un.mid, un.top], [un.mid, midY]]);
+                    } else {
+                        self.line([[un.mid, un.top], [un.mid, un.top + 14], [barMid, midY - 6], [barMid, midY]]);
+                    }
+                    if (hi > lo || un.mid < lo || un.mid > hi) self.line([[Math.min(lo, un.mid >= lo && un.mid <= hi ? un.mid : lo), midY], [Math.max(hi, un.mid >= lo && un.mid <= hi ? un.mid : hi), midY]]);
+                    xs.forEach(function (kx) { self.line([[kx, midY], [kx, cy - H / 2]]); });
+                });
+            });
+            row = next;
+        }
+        if (this.editable && !root.hidden && !(root.unions || []).some(function (u) { return (u.children || []).length; })) {
+            this.addCard('Dodaj dziecko', 'dziecko', 0, H + GY);
+            this.line([[0, H / 2], [0, GY + H / 2]], 'ft-dashed');
+        }
+    };
+
     /* ------------------------------------------------------------ wachlarz przodków */
     TreeView.prototype.renderFan = function () {
         // Wachlarz: tyle kręgów, ile jest pokoleń (min. 4, maks. 8 — dalej segmenty są za wąskie)
@@ -421,14 +539,14 @@
 
     /* ------------------------------------------------------------ rysowanie i przesuwanie */
     TreeView.prototype.render = function () {
-        this.fitAll = false;
+        this.fitAll = !!this.print;
         this.stage.innerHTML = '';
         this.paths = [];
         this.box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
         if (this.mode === 'fan') {
             this.renderFan();
         } else {
-            this.renderFamily();
+            if (this.mode === 'desc') this.renderDescendants(); else this.renderFamily();
             var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             var b = this.box, pad = 40;
             svg.setAttribute('class', 'ft-lines');
@@ -451,7 +569,7 @@
         var vw = this.viewport.clientWidth, vh = this.viewport.clientHeight, b = this.box;
         var bw = b.maxX - b.minX + 80, bh = b.maxY - b.minY + 80;
         var fit = Math.min(1, vw / bw, vh / bh);
-        if (this.fitAll && this.mode !== 'fan') {  // „pokaż całe drzewo”
+        if (this.fitAll && (this.mode !== 'fan' || this.print)) {  // „pokaż całe drzewo”
             this.scale = Math.max(0.06, fit);
             this.tx = vw / 2 - ((b.minX + b.maxX) / 2) * this.scale;
             this.ty = vh / 2 - ((b.minY + b.maxY) / 2) * this.scale;
@@ -461,6 +579,11 @@
         this.scale = Math.max(0.35, fit);
         if (this.mode === 'fan') {
             this.tx = vw / 2; this.ty = vh / 2 + (b.maxY - b.minY) * this.scale / 2 - 20 * this.scale;
+        } else if (this.mode === 'desc') {
+            // potomkowie: osoba u góry, pokolenia w dół
+            if (this.scale < 0.62) this.scale = 0.62;
+            this.tx = vw / 2 - (this.scale >= fit ? ((b.minX + b.maxX) / 2) * this.scale : 0);
+            this.ty = 50 + (H / 2) * this.scale;
         } else if (this.scale < 0.62) {
             // Duże drzewo / telefon: czytelna skala, wybrana osoba w poziomie na środku, a w pionie nisko —
             // żeby od razu było widać dzieci i kilka pokoleń przodków (dalsze przesuwa się palcem/myszą)

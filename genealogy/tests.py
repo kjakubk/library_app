@@ -470,3 +470,280 @@ class ImportCleanupTests(TestCase):
         gedcom.import_gedcom(SAMPLE)
         self.assertFalse(Place.objects.filter(name='Stare ÅšmieÄ').exists())
         self.assertTrue(Place.objects.filter(name__startswith='Słupsk').exists())
+
+
+# ======================================================================== rozbudowa (12 usprawnień)
+
+class KinshipTests(TestCase):
+    def setUp(self):
+        gedcom.import_gedcom(SAMPLE)
+        from .graph import Graph
+        self.g = Graph()
+
+    def rel(self, a, b):
+        from .kinship import relationship
+        return relationship(self.g, by_name(a).pk, by_name(b).pk)['name']
+
+    def test_blood_and_inlaw_names(self):
+        self.assertEqual(self.rel('Jakub', 'Stanisław'), 'dziadek')
+        self.assertEqual(self.rel('Zosia', 'Piotr'), 'prapradziadek')
+        self.assertEqual(self.rel('Stanisław', 'Zosia'), 'prawnuczka')
+        self.assertEqual(self.rel('Jakub', 'Anna'), 'siostra')
+        self.assertEqual(self.rel('Anna', 'Zosia'), 'bratanica')
+        self.assertEqual(self.rel('Zosia', 'Anna'), 'ciotka')
+        self.assertEqual(self.rel('Andrzej', 'Ola'), 'synowa')
+        self.assertEqual(self.rel('Ola', 'Andrzej'), 'teść')
+        self.assertEqual(self.rel('Ola', 'Anna'), 'szwagierka')
+        self.assertEqual(self.rel('Jakub', 'Ola'), 'żona')
+
+    def test_cousins_and_uncles(self):
+        from .graph import Graph
+        from .kinship import relationship
+        dziadek = Person.objects.create(given_names='Dziadek', sex='M')
+        babcia = Person.objects.create(given_names='Babcia', sex='F')
+        top = Family.objects.create(partner1=dziadek, partner2=babcia)
+        tata = Person.objects.create(given_names='Tata', sex='M')
+        stryj = Person.objects.create(given_names='Stryj', sex='M')
+        ciocia = Person.objects.create(given_names='Ciocia', sex='F')
+        for c in (tata, stryj, ciocia):
+            ChildLink.objects.create(family=top, child=c)
+        ja = Person.objects.create(given_names='Ja', sex='M')
+        ChildLink.objects.create(family=Family.objects.create(partner1=tata), child=ja)
+        kuzyn = Person.objects.create(given_names='Kuzyn', sex='M')
+        ChildLink.objects.create(family=Family.objects.create(partner1=stryj), child=kuzyn)
+        kuzynka = Person.objects.create(given_names='Kuzynka', sex='F')
+        ChildLink.objects.create(family=Family.objects.create(partner2=ciocia), child=kuzynka)
+        syn_kuzyna = Person.objects.create(given_names='SynKuzyna', sex='M')
+        ChildLink.objects.create(family=Family.objects.create(partner1=kuzyn), child=syn_kuzyna)
+        g = Graph()
+        r = lambda a, b: relationship(g, a.pk, b.pk)['name']
+        self.assertEqual(r(ja, stryj), 'stryj')
+        self.assertEqual(r(ja, ciocia), 'ciotka')
+        self.assertEqual(r(ja, kuzyn), 'kuzyn (brat stryjeczny)')
+        self.assertEqual(r(ja, kuzynka), 'kuzynka (siostra cioteczna)')
+        self.assertEqual(r(ja, syn_kuzyna), 'syn kuzyna')
+        self.assertEqual(r(syn_kuzyna, ja), 'kuzyn ojca')
+        self.assertEqual(r(stryj, ja), 'bratanek')
+        self.assertEqual(r(ciocia, ja), 'bratanek')
+
+    def test_unrelated_and_page(self):
+        stranger = Person.objects.create(given_names='Obcy', sex='M')
+        self.assertEqual(self.rel('Jakub', 'Obcy'), 'brak powiązania w drzewie')
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        r = self.client.get(reverse('genealogy_kinship'), {'a': by_name('Ola').pk, 'b': by_name('Andrzej').pk})
+        self.assertContains(r, 'teść')
+        self.assertContains(r, 'synowa')  # w drugą stronę
+        self.assertEqual(self.client.get(reverse('genealogy_kinship')).status_code, 200)
+        self.assertTrue(stranger.pk)
+
+    def test_profile_shows_relation_to_home_person(self):
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        TreeSettings.objects.filter(pk=TreeSettings.get().pk).update(home_person=by_name('Jakub'))
+        self.assertContains(self.client.get(reverse('genealogy_person', args=[by_name('Piotr').pk])), 'pradziadek')
+
+
+class QualityAndDuplicatesTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+
+    def test_quality_checks(self):
+        from .analysis import quality_issues
+        mom = Person.objects.create(given_names='Mama', sex='F', birth_date='1900', death_date='1 JAN 1920')
+        kid = Person.objects.create(given_names='Dziecko', sex='M', birth_date='5 MAY 1925', death_date='1910')
+        ChildLink.objects.create(family=Family.objects.create(partner2=mom), child=kid)
+        kinds = {i['kind'] for i in quality_issues()}
+        self.assertIn('death_before_birth', kinds)
+        self.assertIn('born_after_mother_died', kinds)
+        r = self.client.get(reverse('genealogy_quality'))
+        self.assertContains(r, 'Dziecko urodzone po śmierci matki')
+
+    def test_duplicates_found_and_merged(self):
+        a = Person.objects.create(given_names='Józef', surname='Nowak', sex='M', birth_date='1880', occupation='kowal')
+        b = Person.objects.create(given_names='Jozef', surname='NOWAK', sex='M', birth_date='1880', death_date='1950')
+        wife = Person.objects.create(given_names='Anna', surname='Nowak', sex='F')
+        fam_a = Family.objects.create(partner1=a, partner2=wife)
+        fam_b = Family.objects.create(partner1=b, partner2=wife, marriage_date='1905')
+        k1 = Person.objects.create(given_names='Syn')
+        k2 = Person.objects.create(given_names='Córka')
+        ChildLink.objects.create(family=fam_a, child=k1)
+        ChildLink.objects.create(family=fam_b, child=k2)
+        ChildLink.objects.create(family=fam_b, child=k1)
+        Event.objects.create(person=b, type='MILI', title='Wojsko')
+        r = self.client.get(reverse('genealogy_duplicates'))
+        self.assertContains(r, 'ten sam rok urodzenia')
+        self.client.post(reverse('genealogy_duplicates_action'), {'a': a.pk, 'b': b.pk, 'akcja': 'zostaw_a'})
+        self.assertFalse(Person.objects.filter(pk=b.pk).exists())
+        a.refresh_from_db()
+        self.assertEqual(a.death_date, '1950')        # uzupełnione z drugiego wpisu
+        self.assertEqual(a.occupation, 'kowal')       # własne dane zostają
+        self.assertFalse(a.is_living)
+        self.assertEqual(a.events.count(), 1)
+        self.assertEqual(Family.objects.filter(partner2=wife).count(), 1)  # dwie takie same rodziny → jedna
+        fam = Family.objects.get(partner2=wife)
+        self.assertEqual(fam.marriage_date, '1905')
+        self.assertEqual(sorted(fam.child_links.values_list('child__given_names', flat=True)), ['Córka', 'Syn'])
+
+    def test_dismissed_pair_not_shown_again(self):
+        from .analysis import duplicate_candidates
+        a = Person.objects.create(given_names='Jan', surname='Lis', sex='M', birth_date='1900')
+        b = Person.objects.create(given_names='Jan', surname='Lis', sex='M', birth_date='1900')
+        self.assertEqual(len(duplicate_candidates()), 1)
+        self.client.post(reverse('genealogy_duplicates_action'), {'a': a.pk, 'b': b.pk, 'akcja': 'rozne'})
+        self.assertEqual(duplicate_candidates(), [])
+
+    def test_same_name_without_dates_is_not_a_duplicate(self):
+        from .analysis import duplicate_candidates
+        Person.objects.create(given_names='Jan', surname='Lis', sex='M')
+        Person.objects.create(given_names='Jan', surname='Lis', sex='M')
+        self.assertEqual(duplicate_candidates(), [])
+
+
+class AnniversaryTests(TestCase):
+    def test_birthdays_and_anniversaries(self):
+        import datetime
+        from .analysis import anniversaries
+        day = datetime.date(2026, 12, 9)
+        Person.objects.create(given_names='Ola', surname='Żywa', birth_date='9 DEC 1990', sex='F')
+        Person.objects.create(given_names='Jutro', surname='Urodziny', birth_date='10 DEC 2000', sex='M')
+        Person.objects.create(given_names='Pra', surname='Dziadek', birth_date='9 DEC 1901', death_date='3 MAR 1970', sex='M')
+        Person.objects.create(given_names='Przybliżona', birth_date='ABT 1950', sex='F')
+        items = anniversaries(day, days_ahead=1)
+        texts = [i['text'] for i in items]
+        self.assertIn('Ola Żywa kończy 36 lat', texts)
+        self.assertIn('Jutro Urodziny kończy 26 lat', texts)
+        self.assertIn('125. rocznica urodzin: Pra Dziadek', texts)
+        self.assertFalse(any('Przybliżona' in t for t in texts))
+
+    def test_home_panel_and_whatsapp(self):
+        import datetime
+        from django.utils import timezone
+        from portfolio.management.commands.powiadomienia import family_birthdays
+        today = timezone.localdate()
+        Person.objects.create(given_names='Solenizant', surname='Test', sex='M',
+                              birth_date=f'{today.day} {["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][today.month - 1]} {today.year - 30}')
+        self.assertEqual(family_birthdays(today), ['Solenizant Test kończy 30 lat — dziś'])
+        from .analysis import lat
+        self.assertEqual([lat(1), lat(2), lat(5), lat(12), lat(22), lat(36)], ['1 rok', '2 lata', '5 lat', '12 lat', '22 lata', '36 lat'])
+        TreeSettings.objects.update_or_create(pk=1, defaults={'notify_birthdays': False})
+        self.assertEqual(family_birthdays(today), [])
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        self.assertContains(self.client.get('/'), 'W rodzinie')
+        self.assertTrue(datetime)
+
+
+class ExtraViewsTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        gedcom.import_gedcom(SAMPLE)
+
+    def test_pages_render(self):
+        stan = by_name('Stanisław')
+        for url in [reverse('genealogy_stats'), reverse('genealogy_quality'), reverse('genealogy_duplicates'),
+                    reverse('genealogy_poster') + f'?osoba={stan.pk}', reverse('genealogy_poster') + f'?osoba={stan.pk}&widok=potomkowie&papier=A2&orientacja=pion',
+                    reverse('genealogy_poster') + '?widok=wachlarz', reverse('genealogy_immich', args=[stan.pk]),
+                    reverse('genealogy_tree') + f'?osoba={stan.pk}&widok=potomkowie', reverse('genealogy_people') + '?sort=-urodzenie&strona=1']:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_people_pagination(self):
+        for i in range(70):
+            Person.objects.create(given_names=f'Osoba{i}', surname='Zzz')
+        r = self.client.get(reverse('genealogy_people'))
+        self.assertEqual(len(r.context['people']), 60)
+        self.assertContains(r, 'strona 1 z 2')
+        r = self.client.get(reverse('genealogy_people'), {'litera': 'Z', 'strona': 2})
+        self.assertEqual(r.context['page'].number, 2)
+
+    def test_map_query_count_does_not_grow(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        place = by_name('Stanisław').birth_place
+        counts = []
+        for batch in (5, 50):
+            for i in range(batch):
+                p = Person.objects.create(given_names=f'P{i}', birth_place=place)
+                Event.objects.create(person=p, type='RESI', place=Place.get(f'Miejsce {batch}-{i}'))
+            Place.objects.filter(name__startswith='Miejsce').update(lat=50, lon=20)
+            with CaptureQueriesContext(connection) as ctx:
+                r = self.client.get(reverse('genealogy_map'))
+            counts.append(len(ctx))
+        self.assertEqual(counts[0], counts[1])  # tyle samo zapytań przy 5 i przy 55 osobach
+        self.assertContains(r, 'Miejsce 50-49')
+
+    def test_global_search_includes_people(self):
+        data = self.client.get(reverse('global_search'), {'q': 'Stanisław'}).json()
+        family = [g for g in data['groups'] if g['key'] == 'family']
+        self.assertEqual(family[0]['items'][0]['title'], 'Stanisław Kowalski')
+
+    def test_descendants_api(self):
+        piotr = by_name('Piotr')
+        data = self.client.get(reverse('genealogy_api', args=[piotr.pk])).json()
+        self.assertIsNone(data['descendants'])  # tylko na żądanie
+        data = self.client.get(reverse('genealogy_api', args=[piotr.pk]), {'widok': 'potomkowie'}).json()
+        stan = data['descendants']['unions'][0]['children'][0]
+        self.assertEqual(stan['given'], 'Stanisław')
+        andrzej = stan['unions'][0]['children'][0]
+        self.assertEqual(andrzej['unions'][0]['partner']['given'], 'Maria')
+        names = [c['given'] for c in andrzej['unions'][0]['children']]
+        self.assertEqual(names, ['Anna', 'Jakub'])  # po dacie urodzenia
+
+    def test_multiple_parent_families_and_half_siblings(self):
+        zosia = by_name('Zosia')
+        bio_mom = Person.objects.create(given_names='Biologiczna', surname='Matka', sex='F')
+        bio = Family.objects.create(partner2=bio_mom)
+        ChildLink.objects.create(family=bio, child=zosia, relation='birth')
+        brother = Person.objects.create(given_names='Przyrodni', sex='M')
+        ChildLink.objects.create(family=bio, child=brother)
+        data = self.client.get(reverse('genealogy_api', args=[zosia.pk])).json()
+        self.assertEqual(len(data['parent_families']), 2)
+        self.assertEqual(data['focus']['mother']['given'], 'Biologiczna')  # biologiczni najpierw
+        adoptive = ChildLink.objects.get(child=zosia, relation='adopted').family_id
+        data = self.client.get(reverse('genealogy_api', args=[zosia.pk]), {'rodzina': adoptive}).json()
+        self.assertEqual(data['focus']['father']['given'], 'Jakub')
+        self.assertEqual(data['parent_family'], adoptive)
+        half = [s for s in data['siblings'] if s['given'] == 'Przyrodni'][0]
+        self.assertEqual(half['relation'], 'half')
+        self.assertContains(self.client.get(reverse('genealogy_person', args=[zosia.pk])), 'przyrodnie')
+
+    def test_tag_people_on_photo(self):
+        from io import BytesIO
+        from PIL import Image
+        buf = BytesIO()
+        Image.new('RGB', (20, 20), 'blue').save(buf, 'JPEG')
+        stan, helena = by_name('Stanisław'), by_name('Helena')
+        self.client.post(reverse('genealogy_media_add', args=[stan.pk]),
+                         {'file': SimpleUploadedFile('slub.jpg', buf.getvalue(), content_type='image/jpeg'), 'kind': 'photo', 'title': 'Ślub'})
+        media = stan.media.get()
+        self.client.post(reverse('genealogy_media_people', args=[media.pk]), {'dodaj': helena.pk, 'osoba': stan.pk})
+        r = self.client.get(reverse('genealogy_person', args=[helena.pk]))
+        self.assertEqual([m.pk for m in r.context['photos']], [media.pk])
+        self.client.post(reverse('genealogy_media_people', args=[media.pk]), {'usun': helena.pk, 'osoba': stan.pk})
+        self.assertFalse(media.people.exists())
+
+    def test_relative_form_with_picker_and_settings(self):
+        jakub = by_name('Jakub')
+        other = Person.objects.create(given_names='Druga', surname='Żona', sex='F')
+        self.client.post(reverse('genealogy_relative_add', args=[jakub.pk, 'partner']), {'existing': other.pk, 'sex': 'U'})
+        self.assertIn(other, jakub.partners())
+        self.client.post(reverse('genealogy_settings'), {'title': 'Moje', 'home_person': jakub.pk, 'notify_birthdays': 'on'})
+        self.assertEqual(TreeSettings.get().home_person, jakub)
+        self.assertContains(self.client.get(reverse('genealogy_settings')), 'Jakub Kowalski')
+
+    def test_immich_pick_imports_selected(self):
+        stan = by_name('Stanisław')
+        with mock.patch('portfolio.immich.is_configured', return_value=True), \
+                mock.patch('portfolio.immich.album_assets', return_value={'id': 'al', 'name': 'Rodzina', 'assets': [{'id': 'x1', 'type': 'IMAGE', 'name': 'a.jpg', 'taken': '1950-01-01'}]}), \
+                mock.patch('portfolio.immich.asset_allowed', return_value=True), \
+                mock.patch('portfolio.immich.asset_info', return_value={'type': 'IMAGE', 'originalFileName': 'a.jpg', 'localDateTime': '1950-01-01T00:00:00'}), \
+                mock.patch('portfolio.immich_import._image_bytes', return_value=(b'\xff\xd8\xff' + b'0' * 50, 'a.jpg')):
+            r = self.client.get(reverse('genealogy_immich', args=[stan.pk]), {'album': 'al'})
+            self.assertContains(r, 'x1')
+            self.client.post(reverse('genealogy_immich', args=[stan.pk]), {'album': 'al', 'asset': ['x1']})
+            self.client.post(reverse('genealogy_immich', args=[stan.pk]), {'album': 'al', 'asset': ['x1']})  # bez dubla
+        self.assertEqual(stan.media.filter(source_url='immich:x1').count(), 1)
+
+    def test_stats(self):
+        TreeSettings.objects.filter(pk=TreeSettings.get().pk).update(home_person=by_name('Jakub'))
+        r = self.client.get(reverse('genealogy_stats'))
+        self.assertContains(r, 'Kowalski')
+        self.assertEqual(r.context['s']['generations'][0]['found'], 2)

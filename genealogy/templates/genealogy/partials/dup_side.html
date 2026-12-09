@@ -1,0 +1,9 @@
+<div class="col-12 col-md-6">
+    <div class="p-2 rounded-3 h-100" style="background:var(--paper)">
+        <a href="{% url 'genealogy_person' d.p.id %}" class="fw-semibold" target="_blank">{{ d.p.full_name }}</a> <span class="small text-muted">#{{ d.p.id }}</span>
+        <div class="small">{{ d.p.years|default:"brak dat" }}{% if d.place %} · {{ d.place }}{% endif %}</div>
+        {% if d.parents %}<div class="small text-muted">Rodzice: {{ d.parents }}</div>{% endif %}
+        {% if d.partners %}<div class="small text-muted">Partnerzy: {{ d.partners }}</div>{% endif %}
+        {% if d.children %}<div class="small text-muted">Dzieci: {{ d.children }}</div>{% endif %}
+    </div>
+</div>

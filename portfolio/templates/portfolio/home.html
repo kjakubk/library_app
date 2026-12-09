@@ -103,6 +103,24 @@
         </div>
         {% endif %}
 
+        {% if family_days %}
+        <div class="panel mb-4 acc-family">
+            <div class="panel-head">
+                <h2 class="panel-title">W rodzinie</h2>
+                <a href="{% url 'genealogy_tree' %}" class="text-muted" title="Drzewo"><i class="bi bi-diagram-3"></i></a>
+            </div>
+            {% for d in family_days %}
+                <a href="{% url 'genealogy_person' d.pk %}" class="quick-link">
+                    <i class="bi {{ d.icon }}" style="color:var(--accent)"></i>
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="d-block text-truncate">{{ d.text }}</span>
+                        <span class="d-block small text-muted">{% if d.offset == 0 %}dziś{% elif d.offset == 1 %}jutro{% else %}za {{ d.offset }} dni{% endif %}</span>
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
         <div class="panel mb-4">
             <div class="panel-head">
                 <h2 class="panel-title">Ostatnio dodane</h2>

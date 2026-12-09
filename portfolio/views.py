@@ -65,7 +65,23 @@ def _home_extras():
     photo = Photo.objects.select_related('album').get(pk=ids[today.toordinal() % len(ids)]) if ids else None
 
     return {'home_loans': loans, 'home_wishes': wishes, 'home_backup': backup, 'photo_of_day': photo,
-            'overdue_loans': sum(1 for l in loans if l['loan'].is_overdue)}
+            'overdue_loans': sum(1 for l in loans if l['loan'].is_overdue), 'family_days': _family_days(today)}
+
+
+def _family_days(today):
+    """Rocznice z drzewa genealogicznego na dziś i najbliższy tydzień (liczone co 15 minut)."""
+    from django.core.cache import cache
+    key = f'home:family-days:{today:%Y%m%d}'
+    data = cache.get(key)
+    if data is None:
+        try:
+            from genealogy.analysis import anniversaries
+            data = [{'text': a['text'], 'icon': a['icon'], 'offset': a['offset'], 'pk': a['person'].id}
+                    for a in anniversaries(today, days_ahead=7)][:8]
+        except Exception:  # drzewo nie może zepsuć strony głównej
+            data = []
+        cache.set(key, data, 900)
+    return data
 
 
 def home_view(request):

@@ -1,0 +1,42 @@
+{% extends 'library/base.html' %}
+{% block title %}Kontrola danych · Drzewo{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:1100px">
+    <nav class="small mb-2"><a href="{% url 'genealogy_tree' %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Drzewo</a></nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Kontrola danych</h1>
+            <p class="text-muted small mb-0">Wpisy, które warto sprawdzić — np. dziecko urodzone przed rodzicem. Daty przybliżone („ok. 1900”) są oceniane łagodnie.</p>
+        </div>
+        <a href="{% url 'genealogy_duplicates' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-intersect me-1"></i>Możliwe duplikaty</a>
+    </div>
+    {% if not groups %}
+        <div class="alert alert-success"><i class="bi bi-check-circle me-1"></i>Nic podejrzanego — dane wyglądają spójnie.</div>
+    {% endif %}
+    {% for key, gr in groups.items %}
+    <section class="card bg-body shadow-sm border rounded-4 mb-3">
+        <div class="card-body p-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi {{ gr.icon }} text-{{ gr.level }}"></i>
+                <h2 class="h6 fw-bold mb-0 flex-grow-1">{{ gr.label }}</h2>
+                <span class="badge text-bg-{{ gr.level }}">{{ gr.count }}</span>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for i in gr.items %}
+                <div class="list-group-item bg-transparent px-0 d-flex flex-wrap align-items-center gap-2 py-1">
+                    <a href="{% url 'genealogy_person' i.person.id %}" class="fw-semibold">{{ i.person.full_name }}</a>
+                    <span class="small text-muted">{{ i.person.years }}</span>
+                    <span class="small">— {{ i.message }}</span>
+                    <span class="ms-auto d-flex gap-1">
+                        {% if i.other %}<a href="{% url 'genealogy_person' i.other.id %}" class="btn btn-sm btn-link py-0">{{ i.other.full_name }}</a>{% endif %}
+                        <a href="{% url 'genealogy_person_edit' i.person.id %}" class="btn btn-sm btn-outline-secondary py-0"><i class="bi bi-pencil"></i></a>
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+            {% if gr.count > gr.items|length %}<a href="?rodzaj={{ key }}" class="small">Pokaż wszystkie ({{ gr.count }})</a>{% endif %}
+        </div>
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}
