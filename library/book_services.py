@@ -477,6 +477,21 @@ def openlibrary_cdn_candidates(isbn_variants):
     return [f'https://covers.openlibrary.org/b/isbn/{v}-L.jpg?default=false' for v in isbn_variants]
 
 
+def bookstore_cover_candidates(isbn13):
+    """
+    Okładki z polskiej księgarni internetowej (taniaksiazka.pl) — adres wyliczany wprost z EAN,
+    bez wyszukiwania: folder to 3 pierwsze znaki skrótu MD5 numeru EAN, np.
+    9788328169739 → .../popups/4B2/9788328169739.jpg. Księgarnie mają okładki nowości
+    (komiksy, świeże wydania) zanim trafią do bibliotek i Open Library.
+    """
+    import hashlib
+    isbn13 = isbn13_of(isbn13 or '')
+    if not isbn13 or len(isbn13) != 13 or not isbn13.isdigit():
+        return []
+    folder = hashlib.md5(isbn13.encode('ascii')).hexdigest()[:3].upper()
+    return [f'https://bigimg.taniaksiazka.pl/images/popups/{folder}/{isbn13}.jpg']
+
+
 def find_cover_in_openlibrary_search(title, authors=None):
     if not title:
         return []
@@ -635,6 +650,7 @@ def get_unified_book_data(isbn_raw, with_covers=True):
         candidates = []
         for name, _ in SOURCES:
             candidates += (per_source.get(name) or {}).get('covers', [])
+        candidates += bookstore_cover_candidates(isbn13)
         candidates += openlibrary_cdn_candidates(get_all_isbn_variants(isbn13))
         ranked = rank_covers(candidates)
         if not ranked and result['title']:
@@ -728,6 +744,7 @@ def diagnose_isbn(isbn_raw):
 
     for entry in report['sources']:
         candidates += [(entry['name'], u) for u in entry['covers']]
+    candidates += [('Księgarnia taniaksiazka.pl (po EAN)', u) for u in bookstore_cover_candidates(isbn13)]
     candidates += [('Open Library Covers (po ISBN)', u) for u in openlibrary_cdn_candidates(report['variants'])]
     title = next((e['fields'].get('title') for e in report['sources'] if e['fields'].get('title')), '')
     authors = next((e['fields'].get('authors') for e in report['sources'] if e['fields'].get('authors')), '')

@@ -195,6 +195,32 @@ class BookDataSourcesTests(TestCase):
         self.assertEqual(d['description'], 'Pierwszy tom sagi.')
         self.assertTrue(d['covers'][0].endswith('.jpg'))
 
+    def test_bookstore_cover_url_from_ean(self):
+        from library.book_services import bookstore_cover_candidates
+        # Adresy sprawdzone na stronach taniaksiazka.pl (folder = MD5(EAN)[:3]).
+        self.assertEqual(bookstore_cover_candidates('9788328169739'),
+                         ['https://bigimg.taniaksiazka.pl/images/popups/4B2/9788328169739.jpg'])
+        self.assertEqual(bookstore_cover_candidates('978-83-8241-138-6'),
+                         ['https://bigimg.taniaksiazka.pl/images/popups/1A4/9788382411386.jpg'])
+        # ISBN-10 jest zamieniany na EAN-13
+        self.assertEqual(bookstore_cover_candidates('8328169738'), bookstore_cover_candidates('9788328169739'))
+        self.assertEqual(bookstore_cover_candidates(''), [])
+
+    def test_bookstore_cover_is_a_candidate_before_open_library(self):
+        from unittest import mock
+        from library import book_services as bs
+        seen = []
+
+        def fake_rank(urls, limit=4):
+            seen.extend(urls)
+            return [{'url': urls[0], 'width': 600, 'height': 900}]
+
+        with mock.patch.object(bs, 'SOURCES', [('Pusta', lambda isbn: {})]), mock.patch.object(bs, 'rank_covers', side_effect=fake_rank):
+            data = bs.get_unified_book_data('9788328169739')
+        self.assertTrue(seen[0].startswith('https://bigimg.taniaksiazka.pl/'))
+        self.assertTrue(any('openlibrary' in u for u in seen[1:]))
+        self.assertEqual(data['cover_url'], seen[0])
+
     def test_parse_marcxml(self):
         from library.book_services import parse_marcxml
         d = parse_marcxml((self.FIXTURES / 'marc_sample.xml').read_bytes())
