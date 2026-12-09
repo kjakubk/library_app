@@ -32,6 +32,16 @@ class Command(BaseCommand):
         parser.add_argument('--keep', type=int, default=None, help='Ile ostatnich kopii zostawić (domyślnie NEXTCLOUD_BACKUP_KEEP).')
 
     def handle(self, *args, **opts):
+        from core.notify import send_whatsapp, write_status
+        try:
+            result = self._run(**opts)
+        except Exception as exc:
+            write_status('backup', ok=False, error=str(exc)[:500])
+            send_whatsapp(f'Kopia zapasowa NIE powiodła się: {exc}'[:500])
+            raise
+        write_status('backup', ok=True, target=result or '')
+
+    def _run(self, **opts):
         keep = opts['keep'] if opts['keep'] is not None else settings.NEXTCLOUD_BACKUP_KEEP
         name = backup_filename()
 
@@ -48,7 +58,7 @@ class Command(BaseCommand):
                         out.write(chunk)
                 self.stdout.write(self.style.SUCCESS(f'Zapisano {target} ({size / 1e6:.1f} MB)'))
                 self._rotate_local(opts['local_dir'], keep)
-                return
+                return target
 
             url, user, password = settings.NEXTCLOUD_URL, settings.NEXTCLOUD_USER, settings.NEXTCLOUD_APP_PASSWORD
             if not (url and user and password):
@@ -74,6 +84,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f'Wysłano {name} ({size / 1e6:.1f} MB) do Nextclouda: {folder}/'))
 
             self._rotate_remote(session, base, path, keep)
+            return f'{folder}/{name}'
 
     def _rotate_local(self, directory, keep):
         files = sorted(f for f in os.listdir(directory) if f.startswith(BACKUP_PREFIX) and f.endswith('.zip'))

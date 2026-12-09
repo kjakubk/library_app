@@ -209,12 +209,19 @@ def parse_onix(xml_text):
             data['page_count'] = int(_text(extent, 'ExtentValue'))
             break
 
-    collection = _find(product, 'Collection')
-    if collection is not None:
-        data['series'] = _clean(_text(collection, 'TitleText'))
-        part = _text(collection, 'PartNumber')
+    # Produkt może należeć do kilku kolekcji — pomijamy linie wydawnicze (np. „Klub Świata Komiksu”).
+    for collection in _find_all(product, 'Collection'):
+        name = _clean(_text(collection, 'TitleText')).rstrip(' .;,')
+        part = _clean_volume(_text(collection, 'PartNumber'))
+        if not name:
+            continue
+        if _is_imprint_series(name, part):
+            data.setdefault('publisher_series', f'{name} ; {part}' if part else name)
+            continue
+        data['series'] = name
         if part:
             data['volume'] = part
+        break
 
     form = _text(product, 'ProductForm')
     if form in ONIX_FORMS:
@@ -291,6 +298,54 @@ def _sf(fields, code, idx=0):
     return vals[0] if vals else ''
 
 
+# Serie wydawnicze „parasolowe” (linie wydawnicze z własną numeracją), a nie cykle, do których
+# należy książka. Przykład: Egmont numeruje wszystkie komiksy jako „Klub Świata Komiksu ; album 3765”,
+# a właściwa seria to „Wiedźmin ; 10”.
+IMPRINT_SERIES_PATTERNS = [
+    r'klub\s+[śs]wiata\s+komiksu',
+    r'^[śs]wiat\s+komiksu$',
+    r'^egmont\b',
+    r'^komiks\s+(dla\s+doros|egmont)',
+    r'^seria\s+(z|wydawnicza)\b',
+    r'^(kolekcja|biblioteka)\s+(egmont|znaku|gazety|wyborczej|polityki)\b',
+    r'^nowości\b',
+]
+IMPRINT_SERIES_RE = re.compile('|'.join(IMPRINT_SERIES_PATTERNS), re.IGNORECASE)
+
+
+def _clean_volume(vol):
+    """„t. 10”, „tom 10.”, „nr 3” → „10”, „3”; inne zapisy bez zmian."""
+    vol = _clean(vol).strip(' .;,')
+    m = re.fullmatch(r'(?:t\.?|tom|vol\.?|nr|cz\.?|część|księga|ks\.?)\s*([0-9]+[a-z]?)', vol, re.IGNORECASE)
+    return m.group(1) if m else vol
+
+
+def _is_imprint_series(name, volume=''):
+    if IMPRINT_SERIES_RE.search(name or ''):
+        return True
+    # Numeracja typu „album 3765” — kolejny numer w linii wydawniczej, a nie tom cyklu
+    return bool(re.fullmatch(r'(album|nr|poz\.?)\s*\d{3,}', (volume or '').strip(), re.IGNORECASE))
+
+
+def _series_candidates(record):
+    """Wszystkie serie z rekordu MARC: (nazwa, tom), w kolejności 830/800/810 → 490 → 440."""
+    out = []
+    for tag in ('830', '800', '810', '490', '440'):
+        for f in _marc_fields(record, tag):
+            name = (f.get('t') or f.get('a') or [''])[0] if tag in ('800', '810') else (f.get('a') or [''])[0]
+            name = _clean(name).rstrip(' .;,')
+            if not name:
+                continue
+            out.append((name, _clean_volume((f.get('v') or [''])[0])))
+    seen, unique = set(), []
+    for name, vol in out:
+        key = name.lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append((name, vol))
+    return unique
+
+
 def parse_marcxml(xml_text):
     """Parsuje rekord MARC 21 (MARCXML) z katalogu Biblioteki Narodowej."""
     root = ET.fromstring(xml_text)
@@ -300,10 +355,18 @@ def parse_marcxml(xml_text):
     data = {}
 
     f245 = _marc_fields(record, '245')
-    data['title'] = _clean(_sf(f245, 'a'))
-    data['subtitle'] = _clean(_sf(f245, 'b'))
-    if f245 and f245[0].get('n'):
-        data['volume'] = _clean(f245[0]['n'][0])
+    data['title'] = _clean(_sf(f245, 'a')).rstrip(' .;:/')
+    data['subtitle'] = _clean(_sf(f245, 'b')).rstrip(' .;:/')
+    title_series = None
+    if f245 and (f245[0].get('n') or f245[0].get('p')):
+        # 245 $a Wiedźmin. $n T. 10, $p Niedźwiedź i motyl → seria „Wiedźmin”, tom 10, tytuł części
+        number = _clean_volume((f245[0].get('n') or [''])[0])
+        part = _clean((f245[0].get('p') or [''])[0]).rstrip(' .;:/')
+        if part:
+            title_series = (data['title'], number)
+            data['title'] = part
+        elif number:
+            data['volume'] = number
 
     people = {}
     main = _marc_fields(record, '100')
@@ -335,12 +398,18 @@ def parse_marcxml(xml_text):
         pages = re.search(r'(\d+)\s*(?:,\s*\[\d+\]\s*)?(?:s\.|stron|str|strony|stronic|p\.)', _sf(f300, 'a'))
         data['page_count'] = int(pages.group(1)) if pages else _first_int(_sf(f300, 'a'))
 
-    series = _marc_fields(record, '490') or _marc_fields(record, '830')
-    if series:
-        data['series'] = _clean(_sf(series, 'a'))
-        vol = _clean(_sf(series, 'v'))
+    candidates = _series_candidates(record)
+    real = [(n, v) for n, v in candidates if not _is_imprint_series(n, v)]
+    if title_series:
+        real.insert(0, title_series)
+    if real:
+        name, vol = real[0]
+        data['series'] = name
         if vol and not data.get('volume'):
             data['volume'] = vol
+    imprints = [f'{n} ; {v}' if v else n for n, v in candidates if _is_imprint_series(n, v)]
+    if imprints:
+        data['publisher_series'] = ', '.join(imprints)
 
     for f in _marc_fields(record, '020'):
         q = ' '.join(f.get('q') or [])

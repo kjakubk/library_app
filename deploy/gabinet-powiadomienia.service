@@ -1,0 +1,10 @@
+# Codzienny przegląd stanu (kopia zapasowa, zaległe wypożyczenia, miejsce na dysku) z powiadomieniem na WhatsAppa
+[Unit]
+Description=Gabinet — codzienny przegląd i powiadomienia
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kpcznsk
+WorkingDirectory=/var/www/library_app
+ExecStart=/var/www/library_app/venv/bin/python manage.py powiadomienia

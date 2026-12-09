@@ -15,3 +15,5 @@ scratch/
 *.local.py
 share.py
 da_portfolio/
+.status/
+deploy/dzialajace-wersje.txt

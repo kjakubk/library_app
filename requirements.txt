@@ -1,11 +1,14 @@
-Django>=5.1.0,<7.0.0
-psycopg2-binary>=2.9.9
-python-dotenv>=1.0.1
-Pillow>=10.0.0
-requests>=2.31.0
-gunicorn>=21.2.0
-whitenoise>=6.6.0
-dj-database-url>=2.1.0
-beautifulsoup4>=4.12.0
-reportlab>=4.0
-openpyxl>=3.1
+# Zakresy wersji: dowolna poprawka w obrębie sprawdzonej wersji głównej.
+# Testy na GitHubie (.github/workflows/testy.yml) przechodzą na Django 5.2 LTS i 6.0.
+# Dokładny zestaw, który działa na serwerze, zapisuje deploy/aktualizuj.sh w deploy/dzialajace-wersje.txt.
+Django>=5.2,<6.1
+Pillow>=10.0,<13
+requests>=2.31,<3
+gunicorn>=21.2,<24
+whitenoise>=6.6,<7
+python-dotenv>=1.0.1,<2
+dj-database-url>=2.1,<4
+psycopg2-binary>=2.9.9,<3
+beautifulsoup4>=4.12,<5
+reportlab>=4.0,<5
+openpyxl>=3.1,<4
