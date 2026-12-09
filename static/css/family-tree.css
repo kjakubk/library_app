@@ -35,6 +35,19 @@
 .ft-legend { position: absolute; left: 12px; bottom: 10px; font-size: .72rem; color: var(--ink-muted); display: flex; gap: .7rem; z-index: 5; background: color-mix(in srgb, var(--surface) 85%, transparent); padding: .2rem .5rem; border-radius: var(--r-sm); }
 .ft-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 
+/* ---------- wyszukiwarka i osoba startowa */
+.ft-search { position: relative; flex: 0 1 260px; min-width: 160px; }
+.ft-search > i { position: absolute; left: .6rem; top: 50%; transform: translateY(-50%); color: var(--ink-muted); font-size: .85rem; pointer-events: none; }
+.ft-search input { width: 100%; padding: .3rem .6rem .3rem 1.9rem; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--paper); color: var(--ink); font-size: .88rem; }
+.ft-search input:focus { outline: none; border-color: var(--accent, var(--brand)); background: var(--surface); }
+.ft-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: 260px; z-index: 20; max-height: 360px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-lg); padding: .25rem; }
+.ft-result { display: flex; align-items: center; gap: .55rem; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; padding: .35rem .45rem; border-radius: var(--r-sm); line-height: 1.2; }
+.ft-result:hover, .ft-result.active { background: var(--paper); }
+.ft-result .ft-avatar { flex-basis: 34px; width: 34px; height: 34px; font-size: .75rem; }
+.ft-noresult { padding: .5rem; font-size: .85rem; color: var(--ink-muted); }
+[data-ft-sethome].is-home { color: #b8860b; border-color: #d9b44a; }
+
 /* ---------- linie */
 .ft-lines { position: absolute; overflow: visible; pointer-events: none; }
 .ft-lines polyline { fill: none; stroke: var(--ft-line); stroke-width: 1.6; stroke-linejoin: round; }
@@ -151,6 +164,7 @@
 @media (max-width: 767px) {
     .ft-viewport { height: calc(100vh - 250px - var(--bottom-nav-height)); min-height: 360px; }
     .ft-toolbar .ft-name { flex-basis: 100%; }
+    .ft-search { flex: 1 1 100%; order: 5; }
     .ft-zoom { right: auto; left: 12px; bottom: 12px; }  /* prawy dolny róg zajmuje przycisk „+” */
 }
 @media print {

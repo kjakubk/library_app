@@ -2,6 +2,6 @@
 {% load static %}
 {% block content %}
     {% url 'genealogy_public_api' token 0 as api_url %}
-    {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url='' %}
+    {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url='' home_id=tree_settings.home_person_id %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/family-tree.js' %}" defer></script>{% endblock %}

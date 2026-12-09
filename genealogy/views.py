@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from core.net_utils import safe_next_url
 from core.notify import _status_dir, read_status
 
 from . import services
@@ -80,6 +81,7 @@ def _profile_context(person, viewer):
         'map_points': places,
         'portrait': services.portrait_url(person, 480),
         'viewer': viewer,
+        'is_home': TreeSettings.get().home_person_id == person.pk,
     }
 
 
@@ -157,6 +159,28 @@ def tree(request):
     if person:
         ctx['tree'] = services.tree_data(person, services.Viewer.private())
     return render(request, 'genealogy/tree.html', ctx)
+
+
+def person_search(request):
+    """Wyszukiwarka w drzewie (JSON): imię, nazwisko, nazwisko rodowe; do 12 wyników."""
+    q = (request.GET.get('q') or '').strip()
+    qs = Person.objects.select_related('birth_place').order_by('surname', 'given_names')
+    for word in q.split()[:4]:
+        qs = qs.filter(Q(given_names__icontains=word) | Q(surname__icontains=word) | Q(birth_surname__icontains=word) | Q(nickname__icontains=word))
+    viewer = services.Viewer.private()
+    return JsonResponse({'results': [services.node(p, viewer) for p in qs[:12]] if q else []})
+
+
+@require_POST
+def set_home(request, pk):
+    person = get_object_or_404(Person, pk=pk)
+    obj = TreeSettings.get()
+    obj.home_person = person
+    obj.save(update_fields=['home_person'])
+    if request.headers.get('x-requested-with') == 'fetch':
+        return JsonResponse({'ok': True, 'home': person.pk})
+    messages.success(request, f'Drzewo będzie się teraz otwierać od: {person.full_name}.')
+    return redirect(safe_next_url(request, reverse('genealogy_tree')))
 
 
 def tree_api(request, pk):

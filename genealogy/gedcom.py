@@ -42,12 +42,43 @@ class Node:
 
 
 def decode(raw: bytes) -> str:
-    for enc in ('utf-8-sig', 'cp1250', 'latin-1'):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode('utf-8', 'replace')
+    """Bajty pliku → tekst. Kodowanie z nagłówka (1 CHAR …), domyślnie UTF-8.
+
+    MyHeritage zawija długie linie (CONC) w środku polskiej litery (2 bajty w UTF-8), więc ścisłe dekodowanie
+    całego pliku się wywraca. Dlatego niepoprawne bajty są przechowywane (surrogateescape) i sklejane
+    z powrotem w parse() po połączeniu linii CONC — wtedy znów tworzą poprawną literę."""
+    if raw.startswith(b'\xef\xbb\xbf'):
+        raw = raw[3:]
+    head = raw[:3000].upper()
+    m = re.search(rb'\n\s*1\s+CHAR\s+([A-Z0-9_-]+)', b'\n' + head)
+    declared = m.group(1).decode('ascii', 'ignore') if m else ''
+    if declared in ('ANSI', 'WINDOWS-1250', 'CP1250'):
+        return raw.decode('cp1250', 'replace')
+    if declared in ('ASCII', 'LATIN1', 'ISO-8859-1', 'IBMPC'):
+        return raw.decode('latin-1')
+    if declared in ('UTF-8', 'UTF8', 'UNICODE') or _looks_utf8(raw):
+        return raw.decode('utf-8', 'surrogateescape')
+    try:
+        return raw.decode('cp1250')
+    except UnicodeDecodeError:
+        return raw.decode('utf-8', 'surrogateescape')
+
+
+def _looks_utf8(raw):
+    """Większość znaków spoza ASCII to poprawne sekwencje UTF-8 → plik jest w UTF-8."""
+    valid = sum(len(m) for m in re.findall(rb'[\xc2-\xf4][\x80-\xbf]+', raw))  # bajty w poprawnych sekwencjach
+    high = len(re.findall(rb'[\x80-\xff]', raw))
+    return high == 0 or valid >= high * 0.6
+
+
+_SURROGATES = re.compile('[\udc80-\udcff]')
+
+
+def _fix_bytes(text):
+    """Skleja bajty UTF-8 rozcięte przez CONC; resztę niepoprawnych bajtów zamienia na „�”."""
+    if not text or not _SURROGATES.search(text):
+        return text
+    return text.encode('utf-8', 'surrogateescape').decode('utf-8', 'replace')
 
 
 def parse(text: str):
@@ -72,6 +103,12 @@ def parse(text: str):
         else:
             roots.append(node)
         stack.append(node)
+
+    def fix(nodes):
+        for n in nodes:
+            n.value = _fix_bytes(n.value)
+            fix(n.children)
+    fix(roots)
     return roots
 
 

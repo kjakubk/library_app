@@ -3,7 +3,7 @@
 {% block title %}{{ tree_settings.title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
 
-{% block content %}
+{% block content %}{% csrf_token %}
 <div class="container-fluid px-2 px-md-4 py-3 py-md-4 mb-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
         <div>
@@ -31,8 +31,8 @@
     {% endif %}
 
     {% if tree %}
-        {% url 'genealogy_api' 0 as api_url %}{% url 'genealogy_relative_add' 0 'RELATION' as add_url %}
-        {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url=add_url %}
+        {% url 'genealogy_api' 0 as api_url %}{% url 'genealogy_relative_add' 0 'RELATION' as add_url %}{% url 'genealogy_search' as search_url %}{% url 'genealogy_set_home' 0 as sethome_url %}
+        {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url=add_url search_url=search_url sethome_url=sethome_url home_id=tree_settings.home_person_id %}
     {% else %}
         <div class="card bg-body shadow-sm border rounded-4">
             <div class="card-body text-center py-5">
