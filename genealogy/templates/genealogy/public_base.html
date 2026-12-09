@@ -1,0 +1,45 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pl" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{% block title %}{{ tree_settings.title }}{% endblock %}</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="same-origin">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('theme');
+                if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-bs-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/gallery.css' %}">
+    <link rel="stylesheet" href="{% static 'css/family-tree.css' %}">
+</head>
+<body class="pub-body acc-family">
+    <header class="pub-top">
+        <a href="{% url 'genealogy_public_tree' token %}"><i class="bi bi-diagram-3 me-2" style="color:var(--accent)"></i>{{ tree_settings.title }}</a>
+        <button type="button" class="btn btn-sm btn-link text-body" data-theme-toggle aria-label="Zmień motyw"><i class="bi bi-moon-stars"></i></button>
+    </header>
+    <main class="pub-main">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="pub-foot">Dane osób żyjących są ukryte.</footer>
+    <script>
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var h = document.documentElement, next = h.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                h.setAttribute('data-bs-theme', next);
+                try { localStorage.setItem('theme', next); } catch (e) {}
+            });
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

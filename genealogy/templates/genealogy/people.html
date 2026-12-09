@@ -1,0 +1,51 @@
+{% extends 'library/base.html' %}
+{% load static collection_tags %}
+{% block title %}Osoby · Drzewo{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Osoby w drzewie</h1>
+            <p class="text-muted small mb-0">Razem: {{ total }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'genealogy_tree' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1"></i>Drzewo</a>
+            <a href="{% url 'genealogy_person_create' %}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Nowa osoba</a>
+        </div>
+    </div>
+
+    <form class="mb-3" method="GET">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Imię, nazwisko, nazwisko rodowe albo miejsce urodzenia" autofocus>
+        </div>
+    </form>
+    {% if letters %}
+    <div class="gp-letters mb-2">
+        <a href="{% url 'genealogy_people' %}" class="{% if not letter %}active{% endif %}">Wsz.</a>
+        {% for l in letters %}<a href="?litera={{ l|urlencode }}" class="{% if l == letter %}active{% endif %}">{{ l }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if surnames and not q and not letter %}
+    <div class="gp-surnames mb-3">{% for name, n in surnames %}<a href="?q={{ name|urlencode }}">{{ name }} <small>{{ n }}</small></a>{% endfor %}</div>
+    {% endif %}
+
+    <div class="card bg-body shadow-sm border rounded-4 overflow-hidden">
+        <div class="list-group list-group-flush">
+            {% for p in people %}
+            <a href="{% url 'genealogy_person' p.pk %}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2 bg-transparent">
+                <span class="ft-avatar sex-{{ p.sex }}" style="width:42px;height:42px;flex-basis:42px">{% if p.photo %}<img src="{{ p.photo|thumb:120 }}" alt="" loading="lazy">{% else %}{{ p.first_name|slice:":1" }}{{ p.surname|slice:":1" }}{% endif %}</span>
+                <span class="flex-grow-1 min-w-0">
+                    <span class="fw-semibold d-block text-truncate">{{ p.full_name }}{% if p.birth_surname and p.birth_surname != p.surname %} <span class="text-muted fw-normal">z d. {{ p.birth_surname }}</span>{% endif %}</span>
+                    <span class="small text-muted">{{ p.years|default:"—" }}{% if p.birth_place %} · {{ p.birth_place.short }}{% endif %}{% if p.occupation %} · {{ p.occupation }}{% endif %}</span>
+                </span>
+                {% if p.is_living %}<span class="badge rounded-pill text-bg-light border d-none d-sm-inline">żyje</span>{% endif %}
+            </a>
+            {% empty %}
+            <div class="list-group-item text-muted py-4 text-center">{% if q or letter %}Nikogo nie znaleziono.{% else %}Drzewo jest puste — <a href="{% url 'genealogy_import' %}">zaimportuj GEDCOM</a> albo <a href="{% url 'genealogy_person_create' %}">dodaj osobę</a>.{% endif %}</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

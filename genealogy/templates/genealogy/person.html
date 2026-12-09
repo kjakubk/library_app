@@ -1,0 +1,16 @@
+{% extends 'library/base.html' %}
+{% load static %}
+{% block title %}{{ person.full_name }} · Drzewo{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/gallery.css' %}"><link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-3 py-md-4 mb-5" style="max-width:1280px">
+    <nav class="small mb-2"><a href="{% url 'genealogy_tree' %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Drzewo</a> · <a href="{% url 'genealogy_people' %}" class="text-muted text-decoration-none">Osoby</a></nav>
+    {% include 'genealogy/partials/profile.html' with editable=True %}
+    <div class="text-end mt-2">
+        <form method="POST" action="{% url 'genealogy_person_delete' person.pk %}" class="d-inline" onsubmit="return confirm('Usunąć {{ person.full_name|escapejs }} z drzewa? Zdjęcia i wydarzenia tej osoby też znikną.')">
+            {% csrf_token %}<button class="btn btn-sm btn-link text-danger"><i class="bi bi-trash me-1"></i>Usuń osobę z drzewa</button>
+        </form>
+    </div>
+</div>
+{% if map_points %}<script src="{% static 'js/minimap.js' %}" defer></script>{% endif %}
+{% endblock %}

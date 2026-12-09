@@ -1,0 +1,51 @@
+{% extends 'library/base.html' %}
+{% load static %}
+{% block title %}{{ tree_settings.title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-3 py-md-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">{{ tree_settings.title }}</h1>
+            <p class="text-muted small mb-0">Osób w drzewie: {{ people_count }} · kliknij osobę, żeby ustawić ją w środku; przeciągaj i przybliżaj kółkiem albo palcami.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'genealogy_people' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-people me-1"></i>Osoby</a>
+            <a href="{% url 'genealogy_map' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-geo-alt me-1"></i>Mapa</a>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{% url 'genealogy_person_create' %}"><i class="bi bi-person-plus me-2"></i>Nowa osoba (bez powiązań)</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_import' %}"><i class="bi bi-upload me-2"></i>Import z MyHeritage (GEDCOM)</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_export' %}"><i class="bi bi-download me-2"></i>Eksport do GEDCOM</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_settings' %}"><i class="bi bi-share me-2"></i>Ustawienia i publiczny link</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    {% if import_status.running %}
+        <div class="alert alert-info py-2 small"><i class="bi bi-hourglass-split me-1"></i>Trwa import drzewa: {{ import_status.message }} <a href="{% url 'genealogy_import' %}">szczegóły</a></div>
+    {% endif %}
+
+    {% if tree %}
+        {% url 'genealogy_api' 0 as api_url %}{% url 'genealogy_relative_add' 0 'RELATION' as add_url %}
+        {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url=add_url %}
+    {% else %}
+        <div class="card bg-body shadow-sm border rounded-4">
+            <div class="card-body text-center py-5">
+                <div class="display-5 mb-2" style="color:var(--accent)"><i class="bi bi-diagram-3"></i></div>
+                <h2 class="h4 fw-bold">Zacznij swoje drzewo</h2>
+                <p class="text-muted mx-auto" style="max-width:520px">Wgraj plik GEDCOM z MyHeritage (Drzewo rodzinne → Zarządzaj drzewami → Eksportuj do GEDCOM) albo dodaj siebie i rozbudowuj drzewo krok po kroku.</p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{% url 'genealogy_import' %}" class="btn btn-primary"><i class="bi bi-upload me-1"></i>Import z MyHeritage</a>
+                    <a href="{% url 'genealogy_person_create' %}" class="btn btn-outline-secondary"><i class="bi bi-person-plus me-1"></i>Dodaj pierwszą osobę</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+<script src="{% static 'js/family-tree.js' %}" defer></script>
+{% endblock %}

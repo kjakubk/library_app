@@ -1,0 +1,21 @@
+{# Drzewo: widok rodzinny / wachlarz. Wymaga: tree, mode, api_url (…/0/), add_url (…/0/…/RELATION/ albo ''), profile_url_prefix #}
+<div class="ft-shell" data-family-tree data-mode="{{ mode }}" data-api="{{ api_url }}" data-add-url="{{ add_url }}" data-editable="{% if add_url %}1{% else %}0{% endif %}">
+    <div class="ft-toolbar">
+        <div class="ft-name" data-ft-title>{{ tree.focus.name }}</div>
+        <div class="ft-seg" role="group" aria-label="Rodzaj widoku">
+            <button type="button" data-ft-mode="family" class="{% if mode != 'fan' %}active{% endif %}"><i class="bi bi-diagram-3 me-1"></i>Rodzina</button>
+            <button type="button" data-ft-mode="fan" class="{% if mode == 'fan' %}active{% endif %}"><i class="bi bi-pie-chart me-1"></i>Wachlarz</button>
+        </div>
+        <a href="{{ tree.focus.url|default:'#' }}" class="btn btn-sm btn-outline-secondary {% if not tree.focus.url %}d-none{% endif %}" data-ft-profile><i class="bi bi-person-lines-fill me-1"></i>Profil</a>
+    </div>
+    <div class="ft-viewport">
+        <div class="ft-stage"></div>
+        <div class="ft-zoom">
+            <button type="button" data-ft-zoom="in" aria-label="Przybliż"><i class="bi bi-plus-lg"></i></button>
+            <button type="button" data-ft-zoom="out" aria-label="Oddal"><i class="bi bi-dash-lg"></i></button>
+            <button type="button" data-ft-zoom="fit" aria-label="Wyśrodkuj"><i class="bi bi-bullseye"></i></button>
+        </div>
+        <div class="ft-legend d-none d-sm-flex"><span><i style="background:var(--ft-m)"></i>mężczyzna</span><span><i style="background:var(--ft-f)"></i>kobieta</span><span>klik = przejdź do osoby</span></div>
+    </div>
+</div>
+{{ tree|json_script:"treeData" }}

@@ -121,8 +121,9 @@
                 b.className = 'mm-pin';
                 b.style.left = c.x + 'px';
                 b.style.top = c.y + 'px';
-                b.style.backgroundImage = 'url("' + c.items[0].thumb + '")';
-                b.setAttribute('aria-label', c.items.length + ' zdjęć: ' + c.items[0].title);
+                if (c.items[0].thumb) b.style.backgroundImage = 'url("' + c.items[0].thumb + '")';
+                else b.classList.add('mm-pin-plain');  // punkt bez zdjęcia (np. miejsce w drzewie genealogicznym)
+                b.setAttribute('aria-label', c.items.length + ' × ' + c.items[0].title);
                 if (c.items.length > 1) b.innerHTML = '<span>' + c.items.length + '</span>';
                 b.addEventListener('click', function (e) { e.stopPropagation(); showPopup(c); });
                 pins.appendChild(b);
@@ -140,9 +141,12 @@
             var first = c.items[0];
             popup.innerHTML = '<div class="small fw-semibold mb-1 text-truncate">' + esc(first.title) +
                 (c.items.length > 1 ? ' <span class="text-muted fw-normal">+ ' + (c.items.length - 1) + '</span>' : '') + '</div>' +
-                '<div class="mm-strip">' + c.items.slice(0, 30).map(function (p) {
+                (first.thumb ? '<div class="mm-strip">' + c.items.slice(0, 30).map(function (p) {
                     return '<a href="' + esc(p.url) + '" title="' + esc(p.title + (p.date ? ' · ' + p.date : '')) + '"><img src="' + esc(p.thumb) + '" alt=""></a>';
-                }).join('') + '</div>';
+                }).join('') + '</div>' : '<div class="mm-list">' + c.items.slice(0, 40).map(function (p) {
+                    // Punkty bez zdjęć (np. miejsca z drzewa): lista linków
+                    return '<a href="' + esc(p.url) + '"><span>' + esc(p.title) + '</span>' + (p.date ? '<small>' + esc(p.date) + '</small>' : '') + '</a>';
+                }).join('') + '</div>');
             popup.addEventListener('mousedown', function (e) { e.stopPropagation(); });
             popup.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
             el.appendChild(popup);

@@ -1,0 +1,147 @@
+0 HEAD
+1 SOUR MYHERITAGE
+2 NAME MyHeritage Family Tree Builder
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 LANG Polish
+0 @I1@ INDI
+1 _UPD 5 DEC 2026 12:00:00 GMT -0000
+1 NAME Stanisław /Kowalski/
+2 GIVN Stanisław
+2 SURN Kowalski
+1 SEX M
+1 BIRT
+2 DATE 3 MAR 1921
+2 PLAC Lwów, Ukraina
+3 MAP
+4 LATI N49.8397
+4 LONG E24.0297
+1 DEAT
+2 DATE 14 NOV 1989
+2 PLAC Słupsk, pomorskie, Polska
+3 MAP
+4 LATI N54.4641
+4 LONG E17.0287
+1 BURI
+2 PLAC Cmentarz Starofarny, Słupsk
+1 OCCU Kolejarz
+2 DATE FROM 1946 TO 1981
+2 PLAC Słupsk, pomorskie, Polska
+1 RESI
+2 DATE ABT 1946
+2 PLAC Słupsk, pomorskie, Polska
+1 EMIG
+2 DATE 1945
+2 NOTE Repatriacja ze Lwowa
+3 CONT transportem kolejowym.
+1 NOTE Dziadek opowiadał, że przyjechał do Słupska
+2 CONC  wagonem towarowym razem z rodzicami.
+2 CONT Drugi akapit wspomnień.
+1 OBJE
+2 FORM jpg
+2 FILE https://example.myheritage.test/photos/stanislaw.jpg
+2 TITL Stanisław w mundurze kolejarza
+2 _PRIM Y
+1 FAMS @F1@
+1 RIN MH:I1
+0 @I2@ INDI
+1 NAME Helena /Wiśniewska/
+2 GIVN Helena
+2 SURN Wiśniewska
+2 _MARNM Kowalska
+1 SEX F
+1 BIRT
+2 DATE ABT 1925
+2 PLAC Wilno, Litwa
+1 DEAT Y
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Andrzej /Kowalski/
+2 GIVN Andrzej
+2 SURN Kowalski
+1 SEX M
+1 BIRT
+2 DATE 12 JUL 1952
+2 PLAC Słupsk, pomorskie, Polska
+1 FAMC @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Maria /Nowak/
+2 GIVN Maria
+2 SURN Nowak
+2 _MARNM Kowalska
+1 SEX F
+1 BIRT
+2 DATE 1955
+2 PLAC Gdańsk, pomorskie, Polska
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Jakub /Kowalski/
+2 GIVN Jakub
+2 SURN Kowalski
+2 NICK Kuba
+1 SEX M
+1 BIRT
+2 DATE 20 MAY 1990
+2 PLAC Słupsk, pomorskie, Polska
+1 EDUC Politechnika Gdańska
+2 DATE BET 2009 AND 2014
+2 PLAC Gdańsk, pomorskie, Polska
+1 FAMC @F2@
+1 FAMS @F3@
+0 @I6@ INDI
+1 NAME Anna /Kowalska/
+2 GIVN Anna
+2 SURN Kowalska
+1 SEX F
+1 BIRT
+2 DATE 1985
+1 FAMC @F2@
+0 @I7@ INDI
+1 NAME Ola /Zielińska/
+2 GIVN Ola
+2 SURN Zielińska
+1 SEX F
+1 FAMS @F3@
+0 @I8@ INDI
+1 NAME Zosia /Kowalska/
+2 GIVN Zosia
+2 SURN Kowalska
+1 SEX F
+1 BIRT
+2 DATE 2021
+1 FAMC @F3@
+0 @I9@ INDI
+1 NAME Piotr /Kowalski/
+2 GIVN Piotr
+2 SURN Kowalski
+1 SEX M
+1 BIRT
+2 DATE 1880
+1 FAMS @F4@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 15 JUN 1950
+2 PLAC Słupsk, pomorskie, Polska
+1 CHIL @I3@
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 MARR
+2 DATE 1980
+1 CHIL @I6@
+1 CHIL @I5@
+0 @F3@ FAM
+1 HUSB @I5@
+1 WIFE @I7@
+1 CHIL @I8@
+2 _FREL Adopted
+2 _MREL Natural
+0 @F4@ FAM
+1 HUSB @I9@
+1 CHIL @I1@
+0 TRLR

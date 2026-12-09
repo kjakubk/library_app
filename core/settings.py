@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     # My apps:
     'library',
     'portfolio',
+    'genealogy',
 ]
 
 MIDDLEWARE = [

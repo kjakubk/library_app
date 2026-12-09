@@ -1,0 +1,8 @@
+{% if n %}<a {% if n.url %}href="{{ n.url }}"{% endif %} class="gp-rel sex-{{ n.sex }}">
+    <span class="ft-avatar">{% if n.photo %}<img src="{{ n.photo }}" alt="" loading="lazy">{% else %}{{ n.initials }}{% endif %}</span>
+    <span class="min-w-0 flex-grow-1">
+        {% if label %}<span class="gp-rel-label d-block">{{ label }}</span>{% endif %}
+        <span class="fw-semibold d-block text-truncate">{{ n.name }}</span>
+        {% if n.years or extra %}<span class="small text-muted">{{ n.years }}{% if extra %}{% if n.years %} · {% endif %}{{ extra }}{% endif %}</span>{% endif %}
+    </span>
+</a>{% endif %}

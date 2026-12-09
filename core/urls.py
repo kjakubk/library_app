@@ -9,6 +9,7 @@ from portfolio import views as portfolio_views
 from portfolio import views_cv
 from core import views_pwa
 from portfolio import views_gallery as portfolio_gallery_views
+from genealogy.urls import public_urlpatterns as genealogy_public
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -60,6 +61,9 @@ urlpatterns = [
     path('uzytkownicy/<int:pk>/haslo/', portfolio_views.user_change_password_view, name='user_change_password'),
     path('kopia-zapasowa/pobierz/', portfolio_views.download_backup_zip, name='download_backup_zip'),
     path('kolekcje/', include('library.urls')),
+    # Drzewo genealogiczne; publiczny podgląd bez logowania (tajny klucz w adresie, osoby żyjące ukryte)
+    path('drzewo/', include('genealogy.urls')),
+    path('drzewo-publiczne/', include(genealogy_public)),
 ]
 
 if settings.DEBUG:

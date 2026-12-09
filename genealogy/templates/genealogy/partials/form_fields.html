@@ -1,0 +1,11 @@
+{# Pole formularza z etykietą, pomocą i błędami #}
+<div class="{{ cls|default:'col-12' }}">
+    {% if field.field.widget.input_type == 'checkbox' %}
+        <div class="form-check mt-2">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+    {% else %}
+        <label class="form-label small fw-bold text-muted mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% endif %}
+    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+</div>
