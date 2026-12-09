@@ -1,0 +1,91 @@
+{% extends 'library/base.html' %}
+{% load static %}
+{% block title %}Statystyki rodziny · Drzewo{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:1200px">
+    <nav class="small mb-2"><a href="{% url 'genealogy_tree' %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Drzewo</a></nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <h1 class="h3 fw-bold mb-0">Statystyki rodziny</h1>
+        <div class="d-flex gap-2">
+            <a href="{% url 'genealogy_quality' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clipboard-check me-1"></i>Kontrola danych</a>
+            <a href="{% url 'genealogy_duplicates' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-intersect me-1"></i>Duplikaty</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="gs-tile"><div class="gs-num">{{ s.total }}</div><div class="gs-lbl">osób w drzewie</div><div class="gs-sub">{{ s.families }} związków</div></div></div>
+        <div class="col-6 col-lg-3"><div class="gs-tile"><div class="gs-num">{{ s.male }} / {{ s.female }}</div><div class="gs-lbl">mężczyzn / kobiet</div><div class="gs-sub">{{ s.living }} żyjących · {{ s.dead }} zmarłych</div></div></div>
+        <div class="col-6 col-lg-3"><div class="gs-tile"><div class="gs-num">{% if s.earliest %}{{ s.earliest.birth_year }}{% else %}—{% endif %}</div><div class="gs-lbl">najwcześniejszy rok urodzenia</div><div class="gs-sub">{% if s.earliest %}<a href="{% url 'genealogy_person' s.earliest.id %}">{{ s.earliest.full_name }}</a>{% endif %}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="gs-tile"><div class="gs-num">{{ s.with_photo }}</div><div class="gs-lbl">osób ze zdjęciem</div><div class="gs-sub">{% widthratio s.with_photo s.total|default:1 100 %}% drzewa</div></div></div>
+    </div>
+
+    <div class="row g-3">
+        {% if s.generations %}
+        <div class="col-12 col-lg-6">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Kompletność przodków{% if home %} — {{ home.full_name }}{% endif %}</h2>
+                <p class="small text-muted">Ilu przodków w każdym pokoleniu znasz (z możliwych 2, 4, 8…).</p>
+                {% for g in s.generations %}
+                <div class="gs-bar"><span class="gs-bar-lbl">{{ g.gen }}. pokolenie</span><span class="gs-bar-track"><span style="width:{{ g.pct }}%"></span></span><span class="gs-bar-val">{{ g.found }}/{{ g.possible }}</span></div>
+                {% endfor %}
+            </div></section>
+        </div>
+        {% endif %}
+        <div class="col-12 col-lg-6">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Średnia długość życia (wg stulecia urodzenia)</h2>
+                {% for r in s.by_century %}
+                <div class="gs-bar"><span class="gs-bar-lbl">{{ r.century }}. wiek</span><span class="gs-bar-track"><span style="width:{{ r.w }}%"></span></span><span class="gs-bar-val">{{ r.avg }} lat <small class="text-muted">({{ r.n }})</small></span></div>
+                {% empty %}<p class="small text-muted">Za mało pełnych dat urodzenia i śmierci.</p>{% endfor %}
+            </div></section>
+        </div>
+        <div class="col-12">
+            <section class="card bg-body shadow-sm border rounded-4"><div class="card-body">
+                <h2 class="h6 fw-bold">Urodzenia w kolejnych dekadach</h2>
+                <div class="gs-cols">
+                    {% for r in s.decades %}<div class="gs-col" title="{{ r.decade }}–{{ r.decade|add:9 }}: {{ r.n }}"><span style="height:{{ r.w }}%"></span><small>{% if forloop.first or forloop.last or r.decade|divisibleby:50 %}{{ r.decade }}{% endif %}</small></div>{% endfor %}
+                </div>
+            </div></section>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Najczęstsze nazwiska</h2>
+                <ol class="gs-list">{% for name, n in s.surnames %}<li><a href="{% url 'genealogy_people' %}?q={{ name|urlencode }}">{{ name }}</a><span>{{ n }}</span></li>{% endfor %}</ol>
+            </div></section>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Imiona</h2>
+                <div class="row">
+                    <div class="col-6"><div class="small text-muted mb-1">męskie</div><ol class="gs-list">{% for name, n in s.names_m %}<li>{{ name }}<span>{{ n }}</span></li>{% endfor %}</ol></div>
+                    <div class="col-6"><div class="small text-muted mb-1">żeńskie</div><ol class="gs-list">{% for name, n in s.names_f %}<li>{{ name }}<span>{{ n }}</span></li>{% endfor %}</ol></div>
+                </div>
+            </div></section>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Skąd pochodzimy</h2>
+                {% if s.countries %}<div class="small text-muted mb-1">kraje</div><ol class="gs-list mb-3">{% for name, n in s.countries %}<li>{{ name }}<span>{{ n }}</span></li>{% endfor %}</ol>{% endif %}
+                <div class="small text-muted mb-1">miejscowości</div>
+                <ol class="gs-list">{% for name, n in s.towns %}<li><a href="{% url 'genealogy_people' %}?q={{ name|urlencode }}">{{ name }}</a><span>{{ n }}</span></li>{% empty %}<li class="text-muted">brak danych</li>{% endfor %}</ol>
+                <a href="{% url 'genealogy_map' %}" class="small"><i class="bi bi-geo-alt me-1"></i>Mapa miejsc</a>
+            </div></section>
+        </div>
+        <div class="col-12 col-md-6 col-lg-4">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Najdłużej żyli</h2>
+                <ol class="gs-list">{% for age, p in s.oldest %}<li><a href="{% url 'genealogy_person' p.id %}">{{ p.full_name }}</a><span>{{ age }} l.</span></li>{% empty %}<li class="text-muted">brak pełnych dat</li>{% endfor %}</ol>
+            </div></section>
+        </div>
+        {% if s.regions %}
+        <div class="col-12 col-md-6 col-lg-4">
+            <section class="card bg-body shadow-sm border rounded-4 h-100"><div class="card-body">
+                <h2 class="h6 fw-bold">Regiony</h2>
+                <ol class="gs-list">{% for name, n in s.regions %}<li>{{ name }}<span>{{ n }}</span></li>{% endfor %}</ol>
+            </div></section>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

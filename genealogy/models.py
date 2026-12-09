@@ -258,7 +258,8 @@ class Media(models.Model):
     title = models.CharField(max_length=200, blank=True, default='', verbose_name='Tytuł (np. Akt urodzenia)')
     date = models.CharField(max_length=80, blank=True, default='', verbose_name='Data')
     description = models.TextField(blank=True, default='', verbose_name='Opis')
-    source_url = models.URLField(max_length=500, blank=True, default='', editable=False)
+    source_url = models.CharField(max_length=500, blank=True, default='', editable=False)  # link MyHeritage albo immich:<id>
+    people = models.ManyToManyField(Person, blank=True, related_name='tagged_media', verbose_name='Inne osoby na zdjęciu')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -278,6 +279,7 @@ class TreeSettings(models.Model):
     is_public = models.BooleanField(default=False, verbose_name='Drzewo dostępne pod publicznym linkiem')
     public_token = models.CharField(max_length=40, unique=True, default=_token, editable=False)
     show_living = models.BooleanField(default=False, verbose_name='Pokazuj dane osób żyjących publicznie')
+    notify_birthdays = models.BooleanField(default=True, verbose_name='Przypominaj na WhatsAppie o urodzinach żyjących krewnych')
 
     class Meta:
         verbose_name = 'Ustawienia drzewa'
@@ -290,3 +292,13 @@ class TreeSettings(models.Model):
     def regenerate_token(self):
         self.public_token = _token()
         self.save(update_fields=['public_token'])
+
+
+class DismissedDuplicate(models.Model):
+    """Para oznaczona „to różne osoby” — nie pokazujemy jej więcej na liście duplikatów."""
+    person_a = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='+')
+    person_b = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('person_a', 'person_b')]

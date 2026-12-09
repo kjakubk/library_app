@@ -7,6 +7,8 @@ from django.urls import reverse
 
 from .models import Family, Person, TreeSettings
 
+import datetime as _dt
+_FAR = _dt.date(9999, 1, 1)
 ANCESTOR_DEPTH = 40  # przodkowie: „wszystkie pokolenia” (bezpieczny limit); ile pokazać, wybiera przeglądarka
 FAMILY_ANCESTORS = 40
 DESCENDANT_DEPTH = 2  # dzieci i wnuki
@@ -68,15 +70,19 @@ def node(person, viewer):
     }
 
 
-def ancestors(person, depth, viewer):
+def ancestors(person, depth, viewer, parent_family=None):
     """Zagnieżdżone drzewo przodków (father/mother). Relacje całego drzewa wczytywane są dwoma zapytaniami,
     osoby jednym — zamiast kilku zapytań na każdego przodka (przy tysiącach osób to robi różnicę)."""
     if person is None:
         return None
     from .models import ChildLink
     first_family = {}
-    for child_id, family_id in ChildLink.objects.order_by('pk').values_list('child_id', 'family_id'):
+    # rodzice biologiczni mają pierwszeństwo przed adopcyjnymi/przybranymi
+    links = sorted(ChildLink.objects.values_list('child_id', 'family_id', 'relation', 'pk'), key=lambda r: (r[2] != 'birth', r[3]))
+    for child_id, family_id, _rel, _pk in links:
         first_family.setdefault(child_id, family_id)
+    if parent_family:  # wybrana para rodziców osoby w środku
+        first_family[person.pk] = parent_family
     couples = {fid: (a, b) for fid, a, b in Family.objects.values_list('id', 'partner1_id', 'partner2_id')}
 
     # 1) zbierz identyfikatory przodków (z ochroną przed pętlami w błędnych danych)
@@ -133,20 +139,106 @@ def descendants(person, depth, viewer):
     return families
 
 
-def tree_data(person, viewer):
-    """Wszystko, czego potrzebują oba widoki dla wybranej osoby."""
-    focus = ancestors(person, ANCESTOR_DEPTH, viewer)
+DESC_LIMIT = 2500  # zabezpieczenie: tyle osób maksymalnie w widoku potomków
+
+
+def descendant_tree(person, depth, viewer):
+    """Potomkowie na wiele pokoleń: {…node, unions: [{partner, divorced, children: [podobne węzły]}]}.
+    Wczytywane hurtowo (kilka zapytań niezależnie od liczby osób)."""
+    from .models import ChildLink
+    fams_of = {}
+    couples = {}
+    for fid, a, b, div in Family.objects.values_list('id', 'partner1_id', 'partner2_id', 'divorced'):
+        couples[fid] = (a, b, div)
+        for x in (a, b):
+            if x:
+                fams_of.setdefault(x, []).append(fid)
+    kids = {}
+    for fid, child, rel in ChildLink.objects.order_by('order', 'pk').values_list('family_id', 'child_id', 'relation'):
+        kids.setdefault(fid, []).append((child, rel))
+    # zbierz identyfikatory
+    wanted, frontier = {person.pk}, [person.pk]
+    for _ in range(depth):
+        nxt = []
+        for pid in frontier:
+            for fid in fams_of.get(pid, []):
+                a, b, _d = couples[fid]
+                for x in (a, b):
+                    if x and x not in wanted:
+                        wanted.add(x)
+                for child, _rel in kids.get(fid, []):
+                    if child not in wanted:
+                        wanted.add(child)
+                        nxt.append(child)
+        if not nxt or len(wanted) > DESC_LIMIT:
+            break
+        frontier = nxt
+    people = Person.objects.select_related('birth_place').in_bulk(wanted)
+    people[person.pk] = person
+
+    def build(p, level, path):
+        data = node(p, viewer)
+        data['unions'] = []
+        if viewer.hidden(p):
+            return data
+        for fid in fams_of.get(p.pk, []):
+            a, b, div = couples[fid]
+            other = b if a == p.pk else a
+            partner = people.get(other)
+            union = {'id': fid, 'partner': node(partner, viewer) if partner else None, 'divorced': div, 'children': []}
+            if level > 0:
+                ordered = sorted(kids.get(fid, []), key=lambda cr: (people[cr[0]].birth_sort or _FAR) if cr[0] in people else _FAR)
+                for child_id, rel in ordered:
+                    child = people.get(child_id)
+                    if child is None or child_id in path:
+                        continue
+                    sub = build(child, level - 1, path | {child_id})
+                    sub['relation'] = rel
+                    union['children'].append(sub)
+            data['unions'].append(union)
+        return data
+
+    return build(person, depth, frozenset([person.pk]))
+
+
+def parent_family_choices(person):
+    """Gdy osoba ma kilka par rodziców (np. biologiczni i adopcyjni) — lista do przełącznika."""
+    links = list(person.child_links.select_related('family__partner1', 'family__partner2'))
+    if len(links) < 2:
+        return []
+    links.sort(key=lambda l: (l.relation != 'birth', l.pk))
+    labels = {'birth': 'biologiczni', 'adopted': 'adopcyjni', 'step': 'przybrani (ojczym/macocha)', 'foster': 'zastępczy'}
+    out = []
+    for link in links:
+        names = ' i '.join(p.first_name for p in (link.family.partner1, link.family.partner2) if p) or 'nieznani'
+        out.append({'id': link.family_id, 'label': f'Rodzice {labels.get(link.relation, "")}: {names}'.replace('  ', ' ')})
+    return out
+
+
+def tree_data(person, viewer, parent_family=None, with_descendants=False):
+    """Wszystko, czego potrzebują widoki (rodzina, wachlarz, potomkowie) dla wybranej osoby."""
+    choices = [] if viewer.hidden(person) else parent_family_choices(person)
+    if parent_family and not any(c['id'] == parent_family for c in choices):
+        parent_family = None
+    focus = ancestors(person, ANCESTOR_DEPTH, viewer, parent_family)
     siblings = []
     if not viewer.hidden(person):
+        my_parents = set(p.pk for p in person.parents())
         for sib in person.siblings():
             item = node(sib, viewer)
             item['older'] = bool(sib.birth_sort and person.birth_sort and sib.birth_sort < person.birth_sort)
+            if set(p.pk for p in sib.parents()) != my_parents:
+                item['relation'] = 'half'
             siblings.append(item)
     return {
         'focus': focus,
         'siblings': siblings,
         'families': [] if viewer.hidden(person) else descendants(person, DESCENDANT_DEPTH, viewer),
+        # potomkowie tylko na żądanie (widok „Potomkowie”) — u dawnych przodków to setki osób
+        'descendants': descendant_tree(person, ANCESTOR_DEPTH, viewer) if with_descendants else None,
         'family_depth': FAMILY_ANCESTORS,
+        'parent_families': choices,
+        'parent_family': parent_family or (choices[0]['id'] if choices else None),
     }
 
 

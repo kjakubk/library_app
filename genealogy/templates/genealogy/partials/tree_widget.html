@@ -11,12 +11,14 @@
         {% endif %}
         <button type="button" class="btn btn-sm btn-outline-secondary" data-ft-home title="Wróć do osoby startowej" aria-label="Wróć do osoby startowej" {% if not home_id %}hidden{% endif %}><i class="bi bi-house-heart"></i></button>
         {% if sethome_url %}<button type="button" class="btn btn-sm btn-outline-secondary" data-ft-sethome title="Ustaw tę osobę jako startową — drzewo będzie się od niej otwierać"><i class="bi bi-star"></i><span class="d-none d-md-inline ms-1">Osoba startowa</span></button>{% endif %}
+        <select class="form-select form-select-sm ft-gens" data-ft-parents aria-label="Która para rodziców" title="Ta osoba ma kilka par rodziców — wybierz, których pokazać" hidden></select>
         <select class="form-select form-select-sm ft-gens" data-ft-gens aria-label="Ile pokoleń przodków pokazać" title="Ile pokoleń przodków pokazać">
             <option value="3">3 pokolenia</option><option value="5">5 pokoleń</option><option value="8">8 pokoleń</option><option value="all">Wszystkie pokolenia</option>
         </select>
         <div class="ft-seg" role="group" aria-label="Rodzaj widoku">
-            <button type="button" data-ft-mode="family" class="{% if mode != 'fan' %}active{% endif %}"><i class="bi bi-diagram-3 me-1"></i>Rodzina</button>
+            <button type="button" data-ft-mode="family" class="{% if mode == 'family' %}active{% endif %}"><i class="bi bi-diagram-3 me-1"></i>Rodzina</button>
             <button type="button" data-ft-mode="fan" class="{% if mode == 'fan' %}active{% endif %}"><i class="bi bi-pie-chart me-1"></i>Wachlarz</button>
+            <button type="button" data-ft-mode="desc" class="{% if mode == 'desc' %}active{% endif %}"><i class="bi bi-diagram-2 me-1"></i>Potomkowie</button>
         </div>
         <a href="{{ tree.focus.url|default:'#' }}" class="btn btn-sm btn-outline-secondary {% if not tree.focus.url %}d-none{% endif %}" data-ft-profile><i class="bi bi-person-lines-fill me-1"></i>Profil</a>
     </div>

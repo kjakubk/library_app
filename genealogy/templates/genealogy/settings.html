@@ -1,5 +1,7 @@
 {% extends 'library/base.html' %}
+{% load static %}
 {% block title %}Ustawienia drzewa{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}"><script src="{% static 'js/person-picker.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:860px">
     <nav class="small mb-2"><a href="{% url 'genealogy_tree' %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Drzewo</a></nav>
@@ -11,10 +13,17 @@
             {% csrf_token %}
             <div class="row g-3">
                 {% include 'genealogy/partials/form_fields.html' with field=form.title cls='col-12 col-md-6' %}
-                {% include 'genealogy/partials/form_fields.html' with field=form.home_person cls='col-12 col-md-6' %}
+                <div class="col-12 col-md-6">
+                    <label class="form-label small fw-bold text-muted mb-1">Osoba startowa (środek drzewa)</label>
+                    <div data-person-picker data-search="{% url 'genealogy_search' %}" data-name="{{ form.home_person.html_name }}"
+                         {% if obj.home_person %}data-value="{{ obj.home_person.pk }}" data-label="{{ obj.home_person.full_name }}{% if obj.home_person.years %} ({{ obj.home_person.years }}){% endif %}"{% endif %}></div>
+                    <div class="form-text">Można też kliknąć gwiazdkę na pasku drzewa.</div>
+                </div>
                 <div class="col-12"><hr class="my-1"></div>
                 {% include 'genealogy/partials/form_fields.html' with field=form.is_public %}
                 {% include 'genealogy/partials/form_fields.html' with field=form.show_living %}
+                {% include 'genealogy/partials/form_fields.html' with field=form.notify_birthdays %}
+                <div class="col-12 form-text mt-0">Przypomnienie przychodzi rano razem z codziennym przeglądem (gabinet-powiadomienia), gdy ktoś z żyjących krewnych ma urodziny.</div>
                 <div class="col-12 form-text mt-0">Domyślnie osoby żyjące są w publicznym widoku ukryte jako „Osoba żyjąca” — bez imienia, dat, miejsc i zdjęć. Zmarli są widoczni z profilem, osią życia, zdjęciami i dokumentami.</div>
             </div>
             <button class="btn btn-primary mt-3"><i class="bi bi-check-lg me-1"></i>Zapisz</button>

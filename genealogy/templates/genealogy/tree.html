@@ -16,6 +16,12 @@
             <div class="dropdown">
                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="{% url 'genealogy_kinship' %}{% if person %}?b={{ person.pk }}{% endif %}"><i class="bi bi-link-45deg me-2"></i>Jak jesteśmy spokrewnieni?</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_stats' %}"><i class="bi bi-bar-chart me-2"></i>Statystyki rodziny</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_quality' %}"><i class="bi bi-clipboard-check me-2"></i>Kontrola danych</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_duplicates' %}"><i class="bi bi-intersect me-2"></i>Duplikaty</a></li>
+                    <li><a class="dropdown-item" href="{% url 'genealogy_poster' %}{% if person %}?osoba={{ person.pk }}{% endif %}" data-poster-link><i class="bi bi-printer me-2"></i>Plakat do druku / PDF</a></li>
+                    <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{% url 'genealogy_person_create' %}"><i class="bi bi-person-plus me-2"></i>Nowa osoba (bez powiązań)</a></li>
                     <li><a class="dropdown-item" href="{% url 'genealogy_import' %}"><i class="bi bi-upload me-2"></i>Import z MyHeritage (GEDCOM)</a></li>
                     <li><a class="dropdown-item" href="{% url 'genealogy_export' %}"><i class="bi bi-download me-2"></i>Eksport do GEDCOM</a></li>

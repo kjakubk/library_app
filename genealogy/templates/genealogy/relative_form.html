@@ -1,5 +1,7 @@
 {% extends 'library/base.html' %}
+{% load static %}
 {% block title %}Dodaj {{ relation_label }} · {{ person.full_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/family-tree.css' %}"><script src="{% static 'js/person-picker.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:860px">
     <nav class="small mb-2"><a href="{% url 'genealogy_person' person.pk %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>{{ person.full_name }}</a></nav>
@@ -18,7 +20,11 @@
             </div>
             {% endif %}
             <div class="mb-4 p-3 rounded-3" style="background:var(--paper)">
-                {% include 'genealogy/partials/form_fields.html' with field=form.existing %}
+                <label class="form-label small fw-bold text-muted mb-1">{{ form.existing.label }}</label>
+                <div data-person-picker data-search="{% url 'genealogy_search' %}" data-name="{{ form.existing.html_name }}" data-exclude="{{ person.pk }}"
+                     {% if form.existing.value %}data-value="{{ form.existing.value }}"{% endif %} data-placeholder="Wpisz imię lub nazwisko osoby z drzewa…"></div>
+                <div class="form-text">Np. gdy rodzic albo partner jest już w drzewie jako czyjś krewny — wtedy nic się nie dubluje.</div>
+                {% for e in form.existing.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
             </div>
             <div class="gp-rel-label mb-2">…albo nowa osoba</div>
             {% include 'genealogy/partials/person_fields.html' %}

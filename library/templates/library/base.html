@@ -81,7 +81,9 @@
         <div class="acc-family">
             <a href="{% url 'genealogy_tree' %}" class="nav-link-app {% if request.path == '/drzewo/' %}active{% endif %}"><i class="bi bi-diagram-3"></i> Drzewo genealogiczne</a>
             <a href="{% url 'genealogy_people' %}" class="nav-link-app {% if '/drzewo/osob' in request.path %}active{% endif %}"><i class="bi bi-people"></i> Osoby{% if nav_family_count %} <span class="count">{{ nav_family_count }}</span>{% endif %}</a>
+            <a href="{% url 'genealogy_kinship' %}" class="nav-link-app {% if '/drzewo/pokrewienstwo/' in request.path %}active{% endif %}"><i class="bi bi-link-45deg"></i> Pokrewieństwo</a>
             <a href="{% url 'genealogy_map' %}" class="nav-link-app {% if '/drzewo/mapa/' in request.path %}active{% endif %}"><i class="bi bi-geo-alt"></i> Mapa miejsc</a>
+            <a href="{% url 'genealogy_stats' %}" class="nav-link-app {% if '/drzewo/statystyki/' in request.path or '/drzewo/kontrola/' in request.path or '/drzewo/duplikaty/' in request.path %}active{% endif %}"><i class="bi bi-bar-chart"></i> Statystyki i kontrola</a>
         </div>
 
         <div class="nav-section">System</div>
@@ -200,7 +202,7 @@
         <div class="modal-content">
             <div class="cmdk-input-wrap">
                 <i class="bi bi-search"></i>
-                <input type="text" class="cmdk-input" id="searchInput" placeholder="Szukaj we wszystkich kolekcjach…" autocomplete="off" aria-label="Szukaj">
+                <input type="text" class="cmdk-input" id="searchInput" placeholder="Szukaj w kolekcjach i w drzewie…" autocomplete="off" aria-label="Szukaj">
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
             </div>
             <div class="cmdk-results" id="searchResults">

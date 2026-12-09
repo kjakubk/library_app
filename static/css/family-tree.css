@@ -178,3 +178,43 @@ select.ft-gens { width: auto; flex: 0 0 auto; background-color: var(--paper); co
     .ft-toolbar, .ft-zoom, .ft-legend, .ft-add { display: none !important; }
     .ft-viewport { height: auto; min-height: 0; overflow: visible; background: none; }
 }
+
+/* ---------- wybór osoby (person-picker.js) */
+.pp { position: relative; }
+.pp-field { position: relative; }
+.pp-field > i { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; }
+.pp-field input { padding-left: 2.2rem; padding-right: 2.2rem; }
+.pp-clear { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--ink-muted); }
+.pp-results { min-width: 100%; }
+
+/* ---------- pokrewieństwo */
+.gp-kin { font-size: .88rem; padding: .15rem .6rem; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); text-decoration: none; }
+.gp-kin-big { font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 600; color: var(--accent); line-height: 1.1; }
+.gp-path { display: flex; flex-direction: column; gap: .2rem; max-width: 460px; }
+.gp-path-step { font-size: .78rem; color: var(--ink-muted); padding-left: 1.2rem; }
+
+/* ---------- wybór zdjęć z Immicha */
+.gp-pick { cursor: pointer; }
+.gp-pick input { position: absolute; top: 6px; left: 6px; z-index: 2; width: 1.2rem; height: 1.2rem; }
+.gp-pick:has(input:checked) { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* ---------- statystyki */
+.gs-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: .9rem 1rem; height: 100%; box-shadow: var(--shadow-sm); }
+.gs-num { font-family: var(--font-display); font-size: 1.7rem; font-weight: 600; line-height: 1.1; color: var(--accent); }
+.gs-lbl { font-size: .85rem; }
+.gs-sub { font-size: .78rem; color: var(--ink-muted); }
+.gs-bar { display: grid; grid-template-columns: 110px 1fr auto; gap: .6rem; align-items: center; font-size: .85rem; margin-bottom: .35rem; }
+.gs-bar-track { height: 10px; background: var(--paper); border-radius: 999px; overflow: hidden; }
+.gs-bar-track span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.gs-bar-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gs-cols { display: flex; align-items: flex-end; gap: 2px; height: 160px; padding-bottom: 1.2rem; overflow-x: auto; }
+.gs-col { position: relative; flex: 1 0 10px; height: 100%; display: flex; align-items: flex-end; }
+.gs-col span { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .85; }
+.gs-col small { position: absolute; bottom: -1.2rem; left: 50%; transform: translateX(-50%); font-size: .65rem; color: var(--ink-muted); white-space: nowrap; }
+.gs-list { list-style: none; padding: 0; margin: 0; font-size: .88rem; counter-reset: gs; }
+.gs-list li { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; border-bottom: 1px dashed var(--line); }
+.gs-list li span { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- rocznice na stronie głównej */
+.fam-today li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; font-size: .9rem; }
+.fam-today i { color: var(--c-family); }
