@@ -37,11 +37,92 @@
                 self.render();
             });
         });
+        this.bindToolbar();
         window.addEventListener('popstate', function () {
             var id = new URL(location.href).searchParams.get('osoba');
             if (id && self.data && String(self.data.focus.id) !== id) self.load(self.apiFor(id), false);
         });
     }
+
+    /* ------------------------------------------------------------ pasek: szukaj, osoba startowa */
+    function csrf() {
+        var el = document.querySelector('input[name=csrfmiddlewaretoken]');
+        return el ? el.value : '';
+    }
+
+    TreeView.prototype.bindToolbar = function () {
+        var self = this, root = this.root;
+        var home = root.querySelector('[data-ft-home]');
+        if (home) home.addEventListener('click', function () {
+            if (root.dataset.homeId) self.load(self.apiFor(root.dataset.homeId), true);
+        });
+        var star = root.querySelector('[data-ft-sethome]');
+        if (star) star.addEventListener('click', function () {
+            var id = self.data.focus.id;
+            star.disabled = true;
+            fetch(root.dataset.sethomeUrl.replace('/0/', '/' + id + '/'), {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'fetch' }
+            }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function () {
+                root.dataset.homeId = String(id);
+                self.updateToolbar();
+            }).catch(function () { alert('Nie udało się zapisać osoby startowej.'); })
+              .finally(function () { star.disabled = false; });
+        });
+        var input = root.querySelector('[data-ft-search]'), box = root.querySelector('[data-ft-results]');
+        if (!input || !box) return;
+        var timer = null, seq = 0, active = -1;
+        function close() { box.hidden = true; active = -1; }
+        function pick(a) { if (!a) return; self.load(a.dataset.api, true); input.value = ''; close(); input.blur(); }
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            var q = input.value.trim();
+            if (q.length < 2) { close(); return; }
+            timer = setTimeout(function () {
+                var my = ++seq;
+                fetch(root.dataset.searchUrl + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); }).then(function (d) {
+                        if (my !== seq) return;
+                        box.innerHTML = d.results.length ? d.results.map(function (n) {
+                            var avatar = n.photo ? '<img src="' + esc(n.photo) + '" alt="">' : esc(n.initials);
+                            return '<button type="button" class="ft-result sex-' + esc(n.sex) + '" data-api="' + esc(n.api) + '">' +
+                                '<span class="ft-avatar">' + avatar + '</span><span class="min-w-0"><span class="d-block text-truncate fw-semibold">' + esc(n.name) +
+                                '</span><small class="text-muted">' + esc(n.years || '') + (n.birth_place ? ' · ' + esc(n.birth_place) : '') + '</small></span></button>';
+                        }).join('') : '<div class="ft-noresult">Nikogo nie znaleziono</div>';
+                        box.hidden = false; active = -1;
+                    });
+            }, 180);
+        });
+        input.addEventListener('keydown', function (e) {
+            var items = box.querySelectorAll('.ft-result');
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!items.length) return;
+                active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                items.forEach(function (x, i) { x.classList.toggle('active', i === active); });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                pick(items[active >= 0 ? active : 0]);
+            } else if (e.key === 'Escape') { close(); }
+        });
+        box.addEventListener('mousedown', function (e) { e.preventDefault(); });  // nie gub fokusu przed kliknięciem
+        box.addEventListener('click', function (e) { pick(e.target.closest('.ft-result')); });
+        input.addEventListener('blur', function () { setTimeout(close, 150); });
+    };
+
+    TreeView.prototype.updateToolbar = function () {
+        var root = this.root, isHome = root.dataset.homeId === String(this.data.focus.id);
+        var home = root.querySelector('[data-ft-home]');
+        if (home) home.hidden = !root.dataset.homeId || isHome;
+        var star = root.querySelector('[data-ft-sethome]');
+        if (star) {
+            star.classList.toggle('is-home', isHome);
+            star.querySelector('i').className = 'bi ' + (isHome ? 'bi-star-fill' : 'bi-star');
+            star.title = isHome ? 'To jest osoba startowa — drzewo otwiera się od niej' : 'Ustaw tę osobę jako startową — drzewo będzie się od niej otwierać';
+            var label = star.querySelector('span');
+            if (label) label.textContent = isHome ? 'Osoba startowa' : 'Ustaw jako startową';
+        }
+    };
 
     TreeView.prototype.apiFor = function (id) {
         return this.root.dataset.api.replace(/\/0\/?$/, '/' + id + '/');
@@ -65,6 +146,7 @@
         if (title) title.textContent = data.focus.name;
         var profile = document.querySelector('[data-ft-profile]');
         if (profile) { profile.href = data.focus.url || '#'; profile.classList.toggle('d-none', !data.focus.url); }
+        this.updateToolbar();
         this.render();
     };
 

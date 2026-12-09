@@ -5,6 +5,8 @@ from . import views
 urlpatterns = [
     path('', views.tree, name='genealogy_tree'),
     path('api/<int:pk>/', views.tree_api, name='genealogy_api'),
+    path('szukaj/', views.person_search, name='genealogy_search'),
+    path('osoba/<int:pk>/startowa/', views.set_home, name='genealogy_set_home'),
     path('osoby/', views.people, name='genealogy_people'),
     path('osoba/nowa/', views.person_create, name='genealogy_person_create'),
     path('osoba/<int:pk>/', views.person_detail, name='genealogy_person'),

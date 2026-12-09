@@ -24,6 +24,8 @@
                             </ul>
                         </div>
                         <a href="{% url 'genealogy_event_add' person.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-calendar-plus me-1"></i>Wydarzenie</a>
+                        {% if is_home %}<span class="btn btn-sm btn-outline-success disabled"><i class="bi bi-star-fill me-1"></i>Osoba startowa</span>
+                        {% else %}<form method="POST" action="{% url 'genealogy_set_home' person.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-outline-secondary" title="Drzewo będzie się otwierać od tej osoby"><i class="bi bi-star me-1"></i>Ustaw jako startową</button></form>{% endif %}
                     {% endif %}
                 </div>
             </div>

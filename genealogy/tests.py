@@ -338,3 +338,66 @@ class PlaceTests(TestCase):
         self.assertIsNone(Place.get('  '))
         self.assertEqual(Place.get('Słupsk, Polska'), Place.get('Słupsk, Polska'))
         self.assertEqual(Place.get('Słupsk, Polska').short, 'Słupsk')
+
+
+class PolishCharactersTests(TestCase):
+    def test_conc_split_inside_letter(self):
+        """MyHeritage zawija linie w środku litery UTF-8 — po sklejeniu CONC litera ma być cała."""
+        name = 'Kopińska'.encode('utf-8')
+        cut = name.index(b'\xc5') + 1
+        raw = (b'0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /' + name[:cut] + b'\n2 CONC ' + name[cut:] + b'/\n'
+               b'1 BIRT\n2 PLAC \xc5\x81\xc3\xb3d\xc5\xba\n0 TRLR\n')
+        gedcom.import_gedcom(gedcom.decode(raw))
+        person = Person.objects.get()
+        self.assertEqual(person.surname, 'Kopińska')
+        self.assertEqual(person.birth_place.name, 'Łódź')
+
+    def test_utf8_without_header_and_cp1250(self):
+        self.assertIn('Kulińska', gedcom.decode('0 HEAD\n1 NAME Ewa /Kulińska/\n'.encode('utf-8') + b'\xc5'))
+        self.assertIn('Łódź', gedcom.decode('0 HEAD\n1 CHAR ANSI\n1 PLAC Łódź'.encode('cp1250')))
+
+    def test_repair_existing_garbled_data(self):
+        from django.apps import apps
+        from .repair import repair
+        bad = 'Kopińska'.encode('utf-8').decode('latin-1')
+        good_place = Place.objects.create(name='Łódź')
+        bad_place = Place.objects.create(name='Łódź'.encode('utf-8').decode('latin-1'), lat=51.7, lon=19.4)
+        p = Person.objects.create(given_names='Józef', surname=bad, birth_place=bad_place)
+        ok = Person.objects.create(given_names='Łucja', surname='Kowalska')
+        repair(apps.get_model)
+        p.refresh_from_db()
+        ok.refresh_from_db()
+        self.assertEqual(p.surname, 'Kopińska')
+        self.assertEqual(p.given_names, 'Józef')  # poprawne „ó” zostaje nietknięte
+        self.assertEqual(ok.given_names, 'Łucja')
+        self.assertEqual(p.birth_place, good_place)  # zepsute miejsce scalone z poprawnym
+        self.assertFalse(Place.objects.filter(pk=bad_place.pk).exists())
+        good_place.refresh_from_db()
+        self.assertEqual(good_place.lat, 51.7)
+
+
+class HomePersonTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        gedcom.import_gedcom(SAMPLE)
+
+    def test_set_home_from_tree_and_profile(self):
+        stan = by_name('Stanisław')
+        r = self.client.post(reverse('genealogy_set_home', args=[stan.pk]), HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual(r.json(), {'ok': True, 'home': stan.pk})
+        self.assertEqual(TreeSettings.get().home_person, stan)
+        r = self.client.get(reverse('genealogy_tree'))
+        self.assertEqual(json.loads(r.context['tree'] and json.dumps(r.context['tree']))['focus']['id'], stan.pk)
+        self.assertContains(r, f'data-home-id="{stan.pk}"')
+        jakub = by_name('Jakub')
+        r = self.client.post(reverse('genealogy_set_home', args=[jakub.pk]), {'next': 'https://evil.example/'})
+        self.assertEqual(r['Location'], reverse('genealogy_tree'))  # obcy adres odrzucony
+        self.assertContains(self.client.get(reverse('genealogy_person', args=[jakub.pk])), 'Osoba startowa')
+        self.assertEqual(self.client.get(reverse('genealogy_set_home', args=[jakub.pk])).status_code, 405)
+
+    def test_search(self):
+        r = self.client.get(reverse('genealogy_search'), {'q': 'wiśniew'}).json()
+        self.assertEqual([n['given'] for n in r['results']], ['Helena'])
+        self.assertEqual(self.client.get(reverse('genealogy_search')).json(), {'results': []})
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('genealogy_search'), {'q': 'a'}).status_code, 302)
