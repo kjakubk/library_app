@@ -141,6 +141,11 @@ def link_relative(person, relation, other, family=None):
     return False, 'Nieznany rodzaj pokrewieństwa.'
 
 
+def truncated_names():
+    """Osoby z imieniem/nazwiskiem uciętym przez pierwszą wersję importu (na literze „ą” zostawało „Ä”)."""
+    return Person.objects.filter(Q(surname__contains='Ä') | Q(given_names__contains='Ä') | Q(birth_surname__contains='Ä')).count()
+
+
 def _spawn_import(path, photos):
     log = open(os.path.join(_status_dir(), 'gedcom.log'), 'a')
     args = [sys.executable, os.path.join(settings.BASE_DIR, 'manage.py'), 'import_gedcom', path]
@@ -155,7 +160,8 @@ def tree(request):
     person = _person_or_default(request)
     tree_settings = TreeSettings.get()
     ctx = {'tree_settings': tree_settings, 'person': person, 'mode': 'fan' if request.GET.get('widok') == 'wachlarz' else 'family',
-           'people_count': Person.objects.count(), 'import_status': read_status(IMPORT_STATUS)}
+           'people_count': Person.objects.count(), 'import_status': read_status(IMPORT_STATUS),
+           'truncated': truncated_names()}
     if person:
         ctx['tree'] = services.tree_data(person, services.Viewer.private())
     return render(request, 'genealogy/tree.html', ctx)

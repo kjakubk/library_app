@@ -30,6 +30,11 @@
         <div class="alert alert-info py-2 small"><i class="bi bi-hourglass-split me-1"></i>Trwa import drzewa: {{ import_status.message }} <a href="{% url 'genealogy_import' %}">szczegóły</a></div>
     {% endif %}
 
+    {% if truncated and not import_status.running %}
+        <div class="alert alert-warning py-2 small d-flex flex-wrap align-items-center gap-2"><i class="bi bi-exclamation-triangle"></i>
+            <span>{{ truncated }} os. ma ucięte imię lub nazwisko (np. „WÄ”) — to ślad po pierwszej wersji importu. Wgraj jeszcze raz ten sam plik z MyHeritage: dane się zaktualizują, nic się nie zdubluje.</span>
+            <a href="{% url 'genealogy_import' %}" class="btn btn-sm btn-warning ms-auto">Importuj ponownie</a></div>
+    {% endif %}
     {% if tree %}
         {% url 'genealogy_api' 0 as api_url %}{% url 'genealogy_relative_add' 0 'RELATION' as add_url %}{% url 'genealogy_search' as search_url %}{% url 'genealogy_set_home' 0 as sethome_url %}
         {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url=add_url search_url=search_url sethome_url=sethome_url home_id=tree_settings.home_person_id %}

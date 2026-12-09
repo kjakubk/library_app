@@ -23,7 +23,7 @@
 .ft-seg button, .ft-seg a { border: 0; background: transparent; color: var(--ink-muted); padding: .3rem .7rem; font-size: .85rem; text-decoration: none; }
 .ft-seg .active { background: var(--accent, var(--brand)); color: #fff; }
 .ft-viewport {
-    position: relative; height: calc(100vh - 230px); min-height: 420px; overflow: hidden; cursor: grab; touch-action: none;
+    position: relative; height: calc(100vh - 230px); min-height: 420px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
     background-color: var(--paper);
     background-image: radial-gradient(circle, rgba(120, 105, 80, .16) 1px, transparent 1px); background-size: 22px 22px;
 }
@@ -46,6 +46,7 @@
 .ft-result:hover, .ft-result.active { background: var(--paper); }
 .ft-result .ft-avatar { flex-basis: 34px; width: 34px; height: 34px; font-size: .75rem; }
 .ft-noresult { padding: .5rem; font-size: .85rem; color: var(--ink-muted); }
+select.ft-gens { width: auto; flex: 0 0 auto; background-color: var(--paper); color: var(--ink); border-color: var(--line-strong); }
 [data-ft-sethome].is-home { color: #b8860b; border-color: #d9b44a; }
 
 /* ---------- linie */
@@ -84,6 +85,10 @@
 .ft-card.ft-add:hover { color: var(--accent, var(--brand)); border-color: var(--accent, var(--brand)); background: var(--surface); }
 .ft-card.ft-add i { font-size: 1.1rem; }
 
+/* Karta na krawędzi wybranej liczby pokoleń — wyżej są jeszcze przodkowie */
+.ft-card.has-more::before { content: "\F286"; font-family: "bootstrap-icons"; position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: .8rem; color: var(--accent, var(--brand)); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; width: 22px; height: 18px; display: grid; place-items: center; line-height: 1; }
+
 /* ---------- wachlarz */
 .ft-fan { position: absolute; }
 .ft-fan svg { overflow: visible; }
@@ -100,6 +105,8 @@
 .fan-text text, .ft-fan > svg > text { text-anchor: middle; fill: var(--ink); }
 .fan-name { font-size: 12px; font-weight: 600; }
 .fan-sub { font-size: 11px; }
+.fan-tg5 text { font-size: 10px; }
+.fan-tg6 text, .fan-tg7 text, .fan-tg8 text { font-size: 9px; }
 .fan-years { font-size: 10px; fill: var(--ink-muted) !important; }
 .fan-focus-name { font-size: 17px; font-weight: 700; font-family: var(--font-display); }
 .fan-focus-sub { font-size: 14px; }

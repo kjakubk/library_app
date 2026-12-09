@@ -24,7 +24,7 @@
         root.querySelectorAll('[data-ft-zoom]').forEach(function (b) {
             b.addEventListener('click', function () {
                 var v = b.dataset.ftZoom;
-                if (v === 'fit') self.center(); else self.zoomAt(v === 'in' ? 1.2 : 1 / 1.2);
+                if (v === 'fit') { self.fitAll = !self.fitAll; self.center(); } else self.zoomAt(v === 'in' ? 1.2 : 1 / 1.2);
             });
         });
         root.querySelectorAll('[data-ft-mode]').forEach(function (b) {
@@ -37,6 +37,17 @@
                 self.render();
             });
         });
+        this.gens = 'all';
+        try { this.gens = localStorage.getItem('ft-gens') || 'all'; } catch (e) {}
+        var gensSel = root.querySelector('[data-ft-gens]');
+        if (gensSel) {
+            gensSel.value = this.gens;
+            gensSel.addEventListener('change', function () {
+                self.gens = gensSel.value;
+                try { localStorage.setItem('ft-gens', self.gens); } catch (e) {}
+                self.render();
+            });
+        }
         this.bindToolbar();
         window.addEventListener('popstate', function () {
             var id = new URL(location.href).searchParams.get('osoba');
@@ -198,49 +209,80 @@
     };
 
     /* ------------------------------------------------------------ widok rodzinny */
-    function ancWidth(n, depth) {
-        if (!n || depth <= 0) return SLOT;
-        var f = n.father, m = n.mother;
-        if (!f && !m) return SLOT;
-        var w = (f ? ancWidth(f, depth - 1) : 0) + (m ? ancWidth(m, depth - 1) : 0);
-        return Math.max(SLOT, w);
+    /* Przodkowie warstwami: każde pokolenie to jeden rząd. Rodzice chcą stać tuż nad dzieckiem, a rząd jest
+       „ściskany” tak, by karty się nie nakładały i zachowały kolejność (linia ojca po lewej, matki po prawej).
+       Dzięki temu bliskie pokolenia są zwarte, a szeroko rozchodzą się dopiero najstarsze rzędy. */
+    function pack(items) {
+        // Najmniejsze przesunięcia przy odstępie >= SLOT (regresja izotoniczna, algorytm PAV)
+        var blocks = [];
+        items.forEach(function (it, i) {
+            blocks.push({ sum: it.ideal - i * SLOT, n: 1, start: i });
+            while (blocks.length > 1) {
+                var b = blocks[blocks.length - 1], a = blocks[blocks.length - 2];
+                if (a.sum / a.n <= b.sum / b.n) break;
+                a.sum += b.sum; a.n += b.n; blocks.pop();
+            }
+        });
+        blocks.forEach(function (b) {
+            var v = b.sum / b.n;
+            for (var j = b.start; j < b.start + b.n; j++) items[j].x = v + j * SLOT;
+        });
     }
 
-    TreeView.prototype.placeAncestors = function (n, x, y, depth, isFocusRow) {
-        if (depth <= 0) return;
-        var f = n.father, m = n.mother, py = y - H - GY, self = this;
-        if (!f && !m) {
-            if (isFocusRow && !n.hidden) {  // brak rodziców osoby w środku — miejsca na dodanie
-                this.addCard('Dodaj ojca', 'ojciec', x - SLOT / 2, py);
-                this.addCard('Dodaj matkę', 'matka', x + SLOT / 2, py);
-                if (this.editable) this.line([[x - SLOT / 2, py + H / 2], [x - SLOT / 2, py + H / 2 + GY / 2], [x + SLOT / 2, py + H / 2 + GY / 2], [x + SLOT / 2, py + H / 2]], 'ft-dashed');
-                if (this.editable) this.line([[x, py + H / 2 + GY / 2], [x, y - H / 2]], 'ft-dashed');
+    TreeView.prototype.placeAncestors = function (focus, groupX, depth) {
+        var self = this, prev = [{ n: focus, x: groupX, focusRow: true }], g;
+        for (g = 1; g <= depth; g++) {
+            var items = [];
+            prev.forEach(function (c) {
+                var f = c.n.father, m = c.n.mother;
+                if (f && m) {
+                    items.push({ n: f, ideal: c.x - SLOT / 2, child: c });
+                    items.push({ n: m, ideal: c.x + SLOT / 2, child: c, partnerOf: items[items.length - 1] });
+                } else if (f || m) {
+                    items.push({ n: f || m, ideal: c.x, child: c });
+                }
+            });
+            if (!items.length) break;
+            pack(items);
+            var py = -g * (H + GY), childTop = py + H + GY - H / 2;
+            items.forEach(function (it) {
+                var more = g === depth && (it.n.father || it.n.mother);
+                self.card(it.n, it.x, py, more ? 'has-more' : '');
+            });
+            items.forEach(function (it) {
+                if (it.partnerOf) return;  // para rysowana od strony ojca
+                var mate = items[items.indexOf(it) + 1];
+                var couple = mate && mate.partnerOf === it;
+                var cx = couple ? (it.x + mate.x) / 2 : it.x;
+                if (couple) self.line([[it.x + W / 2, py], [mate.x - W / 2, py]], 'ft-couple');
+                var top = couple ? py : py + H / 2, midY = py + H / 2 + GY / 2;
+                if (it.child.focusRow) {
+                    // osoba w środku: łącznik do niej i jej rodzeństwa
+                    var xs = self.siblingXs, lo = Math.min.apply(null, xs.concat([cx])), hi = Math.max.apply(null, xs.concat([cx]));
+                    self.line([[cx, top], [cx, midY]]);
+                    if (hi > lo) self.line([[lo, midY], [hi, midY]]);
+                    xs.forEach(function (tx) { self.line([[tx, midY], [tx, childTop]]); });
+                } else {
+                    // dalej: krótki pion, skos do dziecka, krótki pion (skosy się nie krzyżują, bo kolejność jest zachowana)
+                    var tx2 = it.child.x, a = py + H / 2 + 10, z = childTop - 10;
+                    self.line(cx === tx2 ? [[cx, top], [cx, childTop]] : [[cx, top], [cx, a], [tx2, z], [tx2, childTop]]);
+                }
+            });
+            if (g === 1 && this.editable && !focus.hidden) {
+                var fItem = items.filter(function (it) { return it.n === focus.father; })[0];
+                var mItem = items.filter(function (it) { return it.n === focus.mother; })[0];
+                if (!fItem) this.addCard('Dodaj ojca', 'ojciec', mItem.x - SLOT, py);
+                if (!mItem) this.addCard('Dodaj matkę', 'matka', fItem.x + SLOT, py);
             }
-            return;
+            prev = items;
         }
-        var total = ancWidth(n, depth), fx, mx;
-        if (f && m) {
-            var fw = ancWidth(f, depth - 1), mw = ancWidth(m, depth - 1);
-            fx = x - total / 2 + fw / 2; mx = x + total / 2 - mw / 2;
-            // rodzice blisko siebie, gdy wyżej nikogo nie ma
-            if (!f.father && !f.mother && !m.father && !m.mother) { fx = x - SLOT / 2; mx = x + SLOT / 2; }
-        } else {
-            fx = mx = x;
+        if (g === 1 && this.editable && !focus.hidden) {  // brak rodziców — miejsca na dodanie
+            var y1 = -(H + GY), mid = y1 + H / 2 + GY / 2;
+            this.addCard('Dodaj ojca', 'ojciec', groupX - SLOT / 2, y1);
+            this.addCard('Dodaj matkę', 'matka', groupX + SLOT / 2, y1);
+            this.line([[groupX - SLOT / 2, y1 + H / 2], [groupX - SLOT / 2, mid], [groupX + SLOT / 2, mid], [groupX + SLOT / 2, y1 + H / 2]], 'ft-dashed');
+            this.line([[groupX, mid], [groupX, -H / 2]], 'ft-dashed');
         }
-        if (f) { this.card(f, fx, py); this.placeAncestors(f, fx, py, depth - 1, false); }
-        if (m) { this.card(m, mx, py); this.placeAncestors(m, mx, py, depth - 1, false); }
-        if (isFocusRow && this.editable) {
-            if (!f) this.addCard('Dodaj ojca', 'ojciec', mx - SLOT, py);
-            if (!m) this.addCard('Dodaj matkę', 'matka', fx + SLOT, py);
-        }
-        var midY = py + H / 2 + GY / 2, cx = f && m ? (fx + mx) / 2 : (f ? fx : mx);
-        if (f && m) this.line([[fx + W / 2, py], [mx - W / 2, py]], 'ft-couple');
-        var from = f && m ? [cx, py] : [cx, py + H / 2];
-        var targets = isFocusRow ? this.siblingXs : [x];
-        var minX = Math.min.apply(null, targets.concat([cx])), maxX = Math.max.apply(null, targets.concat([cx]));
-        this.line([from, [cx, midY]]);
-        if (targets.length > 1 || targets[0] !== cx) this.line([[minX, midY], [maxX, midY]]);
-        targets.forEach(function (tx) { self.line([[tx, midY], [tx, y - H / 2]]); });
     };
 
     TreeView.prototype.renderFamily = function () {
@@ -267,7 +309,7 @@
 
         // Rodzice nad środkiem grupy rodzeństwa (osoba + bracia i siostry)
         var groupX = (Math.min.apply(null, this.siblingXs) + Math.max.apply(null, this.siblingXs)) / 2;
-        this.placeAncestors(focus, groupX, 0, d.family_depth || 3, true);
+        this.placeAncestors(focus, groupX, this.depthLimit(d.family_depth || 3));
 
         // Dzieci i wnuki pod parą rodziców
         var cy = H + GY, gy = 2 * (H + GY), cursor = -Infinity;
@@ -311,9 +353,22 @@
         }
     };
 
+    TreeView.prototype.depthLimit = function (available) {
+        return this.gens === 'all' ? available : Math.min(available, parseInt(this.gens, 10) || 3);
+    };
+
+    function treeDepth(n, limit) {  // ile pokoleń przodków faktycznie jest w danych
+        if (!n || limit <= 0) return 0;
+        var f = n.father, m = n.mother;
+        if (!f && !m) return 0;
+        return 1 + Math.max(treeDepth(f, limit - 1), treeDepth(m, limit - 1));
+    }
+
     /* ------------------------------------------------------------ wachlarz przodków */
     TreeView.prototype.renderFan = function () {
-        var d = this.data, self = this, gens = 5, r0 = 78, ring = [0, 74, 70, 64, 56, 50];
+        // Wachlarz: tyle kręgów, ile jest pokoleń (min. 4, maks. 8 — dalej segmenty są za wąskie)
+        var d = this.data, self = this, r0 = 78, ring = [0, 74, 70, 64, 56, 50, 46, 42, 40];
+        var gens = Math.max(4, Math.min(8, this.depthLimit(treeDepth(d.focus, 8))));
         var radii = [r0]; for (var g = 1; g <= gens; g++) radii.push(radii[g - 1] + ring[g]);
         var R = radii[gens], svg = [];
         function pt(r, a) { return [r * Math.cos(a), r * Math.sin(a)]; }
@@ -339,10 +394,11 @@
                 var rm = (radii[k - 1] + radii[k]) / 2, p = pt(rm, mid), deg = mid * 180 / Math.PI;
                 var rot = k <= 2 ? deg + 90 : deg + 180;  // pierwsze kręgi: tekst poziomo w łuku, dalsze: wzdłuż promienia
                 if (k > 2 && (deg > 270 || deg < 90)) rot -= 180;
-                var label = k <= 3 ? n.given : (k === 4 ? n.given : (n.initials || ''));
-                var sub = k <= 3 ? n.surname : (k === 4 ? (n.years || '') : '');
+                var arcLen = rm * step;  // szerokość segmentu w pikselach — przy dalszych pokoleniach mało miejsca
+                var label = k <= 4 ? n.given : (arcLen >= 13 ? (k <= 6 ? n.given : (n.initials || '')) : '');
+                var sub = k <= 3 ? n.surname : (k === 4 ? (n.years || '') : (k <= 6 && arcLen >= 26 ? n.surname : ''));
                 var years = k <= 3 ? n.years : '';
-                svg.push('<g class="fan-text" transform="translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">' +
+                svg.push('<g class="fan-text fan-tg' + k + '" transform="translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">' +
                     '<text y="' + (years ? -8 : -2) + '" class="fan-name">' + esc(label) + '</text>' +
                     (sub ? '<text y="' + (years ? 6 : 11) + '" class="fan-sub">' + esc(sub) + '</text>' : '') +
                     (years ? '<text y="19" class="fan-years">' + esc(years) + '</text>' : '') + '</g>');
@@ -365,6 +421,7 @@
 
     /* ------------------------------------------------------------ rysowanie i przesuwanie */
     TreeView.prototype.render = function () {
+        this.fitAll = false;
         this.stage.innerHTML = '';
         this.paths = [];
         this.box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
@@ -393,14 +450,23 @@
     TreeView.prototype.center = function () {
         var vw = this.viewport.clientWidth, vh = this.viewport.clientHeight, b = this.box;
         var bw = b.maxX - b.minX + 80, bh = b.maxY - b.minY + 80;
-        this.scale = Math.max(0.35, Math.min(1, vw / bw, vh / bh));
+        var fit = Math.min(1, vw / bw, vh / bh);
+        if (this.fitAll && this.mode !== 'fan') {  // „pokaż całe drzewo”
+            this.scale = Math.max(0.06, fit);
+            this.tx = vw / 2 - ((b.minX + b.maxX) / 2) * this.scale;
+            this.ty = vh / 2 - ((b.minY + b.maxY) / 2) * this.scale;
+            this.apply();
+            return;
+        }
+        this.scale = Math.max(0.35, fit);
         if (this.mode === 'fan') {
             this.tx = vw / 2; this.ty = vh / 2 + (b.maxY - b.minY) * this.scale / 2 - 20 * this.scale;
         } else if (this.scale < 0.62) {
-            // Duże drzewo / telefon: czytelna skala i wybrana osoba na środku (resztę się przesuwa palcem)
+            // Duże drzewo / telefon: czytelna skala, wybrana osoba w poziomie na środku, a w pionie nisko —
+            // żeby od razu było widać dzieci i kilka pokoleń przodków (dalsze przesuwa się palcem/myszą)
             this.scale = 0.62;
             this.tx = vw / 2;
-            this.ty = vh / 2;
+            this.ty = Math.max(vh * 0.38, vh - 40 - b.maxY * this.scale);
         } else {
             this.tx = vw / 2 - ((b.minX + b.maxX) / 2) * this.scale;
             this.ty = vh / 2 - ((b.minY + b.maxY) / 2) * this.scale;
@@ -411,7 +477,7 @@
     TreeView.prototype.zoomAt = function (factor, cx, cy) {
         var vw = this.viewport.clientWidth, vh = this.viewport.clientHeight;
         cx = cx == null ? vw / 2 : cx; cy = cy == null ? vh / 2 : cy;
-        var ns = Math.max(0.25, Math.min(2.5, this.scale * factor)), f = ns / this.scale;
+        var ns = Math.max(0.06, Math.min(2.5, this.scale * factor)), f = ns / this.scale;
         this.tx = cx - (cx - this.tx) * f; this.ty = cy - (cy - this.ty) * f; this.scale = ns;
         this.apply();
     };
