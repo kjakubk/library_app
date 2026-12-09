@@ -1,0 +1,99 @@
+{% extends 'library/base.html' %}
+{% load humanize_pl %}
+
+{% block title %}Lista życzeń - Kolekcje{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Lista życzeń</h1>
+            <p class="text-muted small mb-0">Co chcesz kupić — z każdej kolekcji. Po zakupie „Kupione” otwiera formularz z wypełnionymi danymi.</p>
+        </div>
+        {% if pending %}<div class="small text-muted">{{ pending|length }} pozycji{% if total_price %} · razem ok. <strong class="text-body">{{ total_price|zl }}</strong>{% endif %}</div>{% endif %}
+    </div>
+
+    <div class="card bg-body shadow-sm border rounded-4 mb-4">
+        <div class="card-body">
+            <form method="POST" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1" for="{{ form.collection.id_for_label }}">Kolekcja</label>
+                    {{ form.collection }}
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-muted mb-1" for="{{ form.title.id_for_label }}">Tytuł / nazwa</label>
+                    {{ form.title }}
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-bold text-muted mb-1" for="{{ form.creator.id_for_label }}">Autor / platforma</label>
+                    {{ form.creator }}
+                </div>
+                <div class="col-12 col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1" for="{{ form.priority.id_for_label }}">Priorytet</label>
+                    {{ form.priority }}
+                </div>
+                <div class="col-6 col-md-2">{{ form.code }}</div>
+                <div class="col-6 col-md-2">
+                    <div class="input-group">{{ form.target_price }}<span class="input-group-text">zł</span></div>
+                </div>
+                <div class="col-12 col-md-3">{{ form.where }}</div>
+                <div class="col-12 col-md-3">{{ form.link }}</div>
+                <div class="col-12 col-md-2 d-grid"><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Dodaj</button></div>
+                {% if form.errors %}<div class="col-12 text-danger small">{% for f in form %}{% for e in f.errors %}{{ f.label }}: {{ e }} {% endfor %}{% endfor %}</div>{% endif %}
+            </form>
+        </div>
+    </div>
+
+    {% if pending %}
+    <div class="card bg-body shadow-sm border rounded-4 overflow-hidden mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-body-secondary small text-muted text-uppercase">
+                    <tr><th class="ps-3 ps-md-4 py-3">Pozycja</th><th class="py-3">Priorytet</th><th class="py-3 text-end">Cena docelowa</th><th class="py-3">Gdzie</th><th class="pe-3 pe-md-4 py-3 text-end">Akcje</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in pending %}
+                    <tr>
+                        <td class="ps-3 ps-md-4">
+                            <div class="fw-semibold"><i class="bi {{ item.icon }} text-muted me-1"></i>{{ item.title }}</div>
+                            <div class="small text-muted">{{ item.get_collection_display }}{% if item.creator %} · {{ item.creator }}{% endif %}{% if item.code %} · {{ item.code }}{% endif %}{% if item.notes %} · {{ item.notes }}{% endif %}</div>
+                            {% if item.owned %}
+                                <div class="small text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Już masz: <a href="{{ item.owned.0.url }}">{{ item.owned.0.title }} ({{ item.owned.0.number }})</a></div>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge rounded-pill {% if item.priority == 1 %}text-bg-danger{% elif item.priority == 2 %}text-bg-primary{% else %}text-bg-secondary{% endif %}">{{ item.get_priority_display }}</span></td>
+                        <td class="text-end">{% if item.target_price is not None %}{{ item.target_price|zl }}{% else %}—{% endif %}</td>
+                        <td class="small">{% if item.link %}<a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">{{ item.where|default:"oferta" }} <i class="bi bi-box-arrow-up-right"></i></a>{% else %}{{ item.where|default:"—" }}{% endif %}</td>
+                        <td class="pe-3 pe-md-4 text-end text-nowrap">
+                            <form method="POST" action="{% url 'wishlist_acquired' item.pk %}" class="d-inline">{% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" title="Kupione — dodaj do kolekcji"><i class="bi bi-bag-check me-1"></i>Kupione</button>
+                            </form>
+                            <a href="{% url 'wishlist_edit' item.pk %}" class="btn btn-sm btn-link text-body px-1" title="Edytuj"><i class="bi bi-pencil"></i></a>
+                            <form method="POST" action="{% url 'wishlist_delete' item.pk %}" class="d-inline" onsubmit="return confirm('Usunąć z listy życzeń?');">{% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-link text-danger px-1" title="Usuń"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+        <div class="empty-state text-center py-5"><i class="bi bi-bag-heart fs-1 text-muted"></i><h5 class="mt-2">Lista życzeń jest pusta</h5><p class="text-muted small">Dodaj coś, na co polujesz — aplikacja przypomni, jeśli już to masz.</p></div>
+    {% endif %}
+
+    {% if acquired %}
+        <h2 class="h6 fw-bold mb-2">Ostatnio kupione</h2>
+        <ul class="list-unstyled small mb-0">
+            {% for item in acquired %}
+                <li class="d-flex align-items-center gap-2 py-1 border-bottom">
+                    <span class="text-muted">{{ item.acquired_on|date:"d.m.Y" }}</span> {{ item.title }} <span class="text-muted">· {{ item.get_collection_display }}</span>
+                    <form method="POST" action="{% url 'wishlist_restore' item.pk %}" class="ms-auto">{% csrf_token %}<button type="submit" class="btn btn-link btn-sm p-0">Przywróć na listę</button></form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</div>
+{% endblock %}

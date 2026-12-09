@@ -418,6 +418,10 @@ document.addEventListener("DOMContentLoaded", function() {
         return null;
     }
 
+    // Skrót „Skanuj książkę” z ekranu głównego telefonu: od razu otwórz skaner
+    if (scanBtn && new URLSearchParams(location.search).has('skanuj')) {
+        setTimeout(function () { scanBtn.click(); }, 300);
+    }
     if (scanBtn && scannerModalEl && isbnInput && window.Html5Qrcode) {
         const scannerModal = new bootstrap.Modal(scannerModalEl);
         const hint = document.getElementById('scannerHint');

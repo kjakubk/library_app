@@ -224,8 +224,6 @@ CACHES = {
 }
 # Testy (manage.py test) dostają własną pamięć — nie mieszają się z działającą aplikacją
 import sys as _sys
-if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
-    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 # Kopia zapasowa do Nextclouda (WebDAV) — komenda: python manage.py backup_nextcloud
 NEXTCLOUD_URL = os.getenv('NEXTCLOUD_URL', '').rstrip('/')
@@ -238,6 +236,29 @@ NEXTCLOUD_BACKUP_KEEP = int(os.getenv('NEXTCLOUD_BACKUP_KEEP', '14'))
 IMMICH_URL = os.getenv('IMMICH_URL', '').rstrip('/')
 IMMICH_API_KEY = os.getenv('IMMICH_API_KEY', '')
 # Opcjonalnie: identyfikatory albumów widocznych w aplikacji, rozdzielone przecinkami (puste = wszystkie)
+# Powiadomienia na WhatsAppa (CallMeBot) — awarie kopii, błędy strony, zaległe wypożyczenia
+CALLMEBOT_PHONE = os.getenv('CALLMEBOT_PHONE', '').strip().lstrip('+').replace(' ', '')
+CALLMEBOT_APIKEY = os.getenv('CALLMEBOT_APIKEY', '').strip()
+NOTIFY_PREFIX = os.getenv('NOTIFY_PREFIX', 'Gabinet')
+STATUS_DIR = os.getenv('STATUS_DIR', '')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'plain': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'},
+        'whatsapp': {'()': 'core.notify.WhatsAppErrorHandler'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        # Błędy 500 trafiają do dziennika (journalctl -u libraryapp) i — gdy skonfigurowano — na WhatsAppa
+        'django.request': {'handlers': ['console'] + ([] if DEBUG else ['whatsapp']), 'level': 'ERROR', 'propagate': False},
+        'library': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'portfolio': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    },
+}
+
 # Podkład mapy zdjęć (opcjonalnie inny serwer kafelków, np. https://{s}.tile.example.org/{z}/{x}/{y}.png)
 MAP_TILE_URL = os.getenv('MAP_TILE_URL', '')
 MAP_TILE_ATTRIBUTION = os.getenv('MAP_TILE_ATTRIBUTION', '')
@@ -251,3 +272,18 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50 MB
 
 # Typ klucza głównego dla modeli bez jawnie zdefiniowanego (zgodny z istniejącymi migracjami)
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Tryb testów (manage.py test — także w deploy/aktualizuj.sh na serwerze): nic nie wychodzi na zewnątrz
+# i nic nie zmienia prawdziwych plików aplikacji.
+if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
+    import tempfile as _tempfile
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+    CALLMEBOT_PHONE = CALLMEBOT_APIKEY = ''
+    STATUS_DIR = _tempfile.mkdtemp(prefix='gabinet-test-status-')
+    MEDIA_ROOT = _tempfile.mkdtemp(prefix='gabinet-test-media-')
+    NEXTCLOUD_URL = NEXTCLOUD_USER = NEXTCLOUD_APP_PASSWORD = ''
+    IMMICH_URL = IMMICH_API_KEY = ''
+    LOGGING['loggers']['django.request']['handlers'] = ['console']
+    SECURE_SSL_REDIRECT = False
+

@@ -36,6 +36,38 @@ def _parse_price(value):
         return None
 
 
+def _home_extras():
+    """Panele strony głównej: wypożyczenia, lista życzeń, stan kopii zapasowej, zdjęcie dnia."""
+    import time
+    from django.utils import timezone
+    from core.notify import read_status
+    from library.models import Loan, WishlistItem
+    from library.views_loans import describe_loan
+
+    today = timezone.localdate()
+    loans = [describe_loan(l) for l in Loan.objects.filter(returned_on__isnull=True)
+             .select_related('content_type').order_by('due_on', 'lent_on')[:4]]
+    wishes = list(WishlistItem.objects.filter(acquired_on__isnull=True).order_by('priority', '-created_at')[:4])
+
+    status = read_status('backup')
+    backup = None
+    if status:
+        age_h = (time.time() - float(status.get('at', 0))) / 3600
+        backup = {'ok': bool(status.get('ok')) and age_h < 36, 'age_h': age_h,
+                  'at': timezone.datetime.fromtimestamp(float(status.get('at', 0)), tz=timezone.get_current_timezone()),
+                  'error': status.get('error', '')}
+
+    # Zdjęcie dnia: to samo przez cały dzień, z wyróżnionych (albo wszystkich) zdjęć portfolio
+    photos = Photo.objects.filter(is_featured=True)
+    if not photos.exists():
+        photos = Photo.objects.all()
+    ids = list(photos.order_by('pk').values_list('pk', flat=True))
+    photo = Photo.objects.select_related('album').get(pk=ids[today.toordinal() % len(ids)]) if ids else None
+
+    return {'home_loans': loans, 'home_wishes': wishes, 'home_backup': backup, 'photo_of_day': photo,
+            'overdue_loans': sum(1 for l in loans if l['loan'].is_overdue)}
+
+
 def home_view(request):
     """Strona główna „Mój gabinet”: kafle kolekcji, wartość zbiorów i ostatnio dodane pozycje."""
     from decimal import Decimal
@@ -107,6 +139,7 @@ def home_view(request):
     recent_items.sort(key=lambda x: x['date'] or timezone.now(), reverse=True)
 
     context = {
+        **_home_extras(),
         'profile': CVProfile.objects.first(),
         'tiles': tiles,
         'recent_items': recent_items[:10],

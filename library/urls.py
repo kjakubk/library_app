@@ -1,7 +1,7 @@
 from django.urls import path
 from . import views
-from .views_search import global_search, book_isbn_diagnostics
-from . import views_export, views_loans
+from .views_search import global_search, book_isbn_diagnostics, duplicates_check
+from . import views_export, views_loans, views_wishlist
 
 
 urlpatterns = [
@@ -45,6 +45,7 @@ urlpatterns = [
     path('ksiazki/dodaj/', views.book_create, name='book_create'),
     path('ksiazki/import/', views.book_import_csv, name='book_import_csv'),
     path('ksiazki/diagnostyka-isbn/', book_isbn_diagnostics, name='book_isbn_diagnostics'),
+    path('duplikaty/', duplicates_check, name='duplicates_check'),
     path('ksiazki/napraw-okladki/', views.fix_missing_covers, name='fix_missing_covers'),
     path('ksiazki/napraw-wszystkie-okladki/', views.fix_all_covers, name='fix_all_covers'),
     path('ksiazki/masowa-akcja/', views.book_bulk_update, name='book_bulk_update'),
@@ -81,6 +82,11 @@ urlpatterns = [
     # ==========================================
     # WYPOŻYCZENIA I EKSPORT
     # ==========================================
+    path('lista-zyczen/', views_wishlist.wishlist, name='wishlist'),
+    path('lista-zyczen/<int:pk>/kupione/', views_wishlist.wishlist_acquired, name='wishlist_acquired'),
+    path('lista-zyczen/<int:pk>/przywroc/', views_wishlist.wishlist_restore, name='wishlist_restore'),
+    path('lista-zyczen/<int:pk>/edytuj/', views_wishlist.wishlist_edit, name='wishlist_edit'),
+    path('lista-zyczen/<int:pk>/usun/', views_wishlist.wishlist_delete, name='wishlist_delete'),
     path('wypozyczenia/', views_loans.loan_list, name='loan_list'),
     path('wypozyczenia/dodaj/<str:key>/<int:pk>/', views_loans.loan_create, name='loan_create'),
     path('wypozyczenia/<int:pk>/zwrot/', views_loans.loan_return, name='loan_return'),

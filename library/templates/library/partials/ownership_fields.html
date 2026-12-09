@@ -1,3 +1,16 @@
+{% load static %}
+{# Ostrzeżenie o duplikacie — skrypt przenosi je na górę formularza i odświeża przy wpisywaniu #}
+<div class="alert alert-warning d-flex gap-2 align-items-start rounded-4{% if not duplicates %} d-none{% endif %}" role="status"
+     data-dup-check data-key="{{ form.collection_key }}" data-url="{% url 'duplicates_check' %}"
+     data-fields="{{ form.duplicate_fields }}" data-exclude="{{ form.instance.pk|default:'' }}">
+    <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+    <div>
+        <strong>Chyba już to masz:</strong>
+        <span data-dup-list>{% for d in duplicates %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}{% if d.meta %} — {{ d.meta }}{% endif %} ({{ d.number }})</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        {% if form.collection_key == 'book' %}<div class="small">Zapis książki z tym samym ISBN zwiększy liczbę egzemplarzy zamiast tworzyć nową pozycję.</div>{% endif %}
+    </div>
+</div>
+<script src="{% static 'js/duplicates.js' %}" defer></script>
 {# Zakup i miejsce w domu — wspólne dla wszystkich kolekcji #}
 <div class="col-12 ownership-fields">
     <details class="border rounded-4 bg-body-tertiary px-3 py-2 my-2" {% if form.instance.purchase_date or form.instance.purchase_place or form.instance.purchase_price or form.instance.storage_location or form.errors %}open{% endif %}>

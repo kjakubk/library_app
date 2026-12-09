@@ -36,6 +36,17 @@ class OwnershipFormMixin:
         return [self[name] for name in OWNERSHIP_FIELDS if name in self.fields]
 
     @property
+    def collection_key(self):
+        from .collections_meta import COLLECTIONS
+        model = self._meta.model
+        return next((c['key'] for c in COLLECTIONS if c['model'] is model), '')
+
+    @property
+    def duplicate_fields(self):
+        from .duplicates import RULES
+        return ','.join(dict.fromkeys(f for fields in RULES.get(self.collection_key, []) for f in fields))
+
+    @property
     def ownership_names(self):
         return OWNERSHIP_FIELDS
 
@@ -294,4 +305,22 @@ class LoanForm(forms.ModelForm):
         if lent and due and due < lent:
             self.add_error('due_on', 'Termin zwrotu nie może być wcześniejszy niż data wypożyczenia.')
         return cleaned
+
+
+class WishlistItemForm(forms.ModelForm):
+    class Meta:
+        from .models import WishlistItem
+        model = WishlistItem
+        fields = ['collection', 'title', 'creator', 'code', 'target_price', 'priority', 'where', 'link', 'notes']
+        widgets = {
+            'collection': forms.Select(attrs={'class': 'form-select'}),
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'np. Wiedźmin. Tom 11'}),
+            'creator': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'autor, wykonawca albo platforma'}),
+            'code': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'ISBN / EAN', 'inputmode': 'numeric', 'aria-label': 'ISBN lub EAN'}),
+            'target_price': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0', 'placeholder': 'cena docelowa', 'aria-label': 'Cena docelowa'}),
+            'priority': forms.Select(attrs={'class': 'form-select'}),
+            'where': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'gdzie kupić (np. Egmont, Allegro)', 'aria-label': 'Gdzie kupić'}),
+            'link': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'link do oferty (https://…)', 'aria-label': 'Link do oferty'}),
+            'notes': forms.TextInput(attrs={'class': 'form-control'}),
+        }
 

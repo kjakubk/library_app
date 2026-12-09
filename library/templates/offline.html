@@ -1,0 +1,19 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Brak połączenia — Gabinet</title>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+    <main class="text-center px-4" style="max-width: 26rem;">
+        <img src="{% static 'pwa/icon-192.png' %}" alt="" width="72" height="72" class="mb-3">
+        <h1 class="h4">Brak połączenia z serwerem</h1>
+        <p class="text-muted">Sprawdź internet albo czy domowy serwer działa. Strona spróbuje ponownie, gdy połączenie wróci.</p>
+        <button type="button" class="btn btn-primary px-4" onclick="location.reload()">Spróbuj ponownie</button>
+    </main>
+    <script>window.addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>

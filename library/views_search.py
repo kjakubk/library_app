@@ -52,3 +52,15 @@ def book_isbn_diagnostics(request):
     isbn = (request.GET.get('isbn') or '').strip()
     report = diagnose_isbn(isbn) if isbn else None
     return render(request, 'library/book_diagnostics.html', {'isbn': isbn, 'report': report})
+
+
+@login_required
+def duplicates_check(request):
+    """JSON: czy przedmiot o takich danych już jest w kolekcji. Używane przez formularze i skaner."""
+    from django.http import JsonResponse
+    from . import duplicates
+    key = request.GET.get('key', '')
+    data = {k: v for k, v in request.GET.items() if k not in ('key', 'exclude')}
+    exclude = request.GET.get('exclude')
+    matches = duplicates.find(key, data, exclude_pk=int(exclude) if exclude and exclude.isdigit() else None)
+    return JsonResponse({'matches': matches})

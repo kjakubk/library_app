@@ -41,7 +41,8 @@ def write_backup_zip(fileobj, generated_by='system'):
                     dirs[:] = [d for d in dirs if d not in SKIP_MEDIA_DIRS]
                 for name in files:
                     path = os.path.join(root, name)
-                    zf.write(path, arcname=os.path.relpath(path, str(settings.BASE_DIR)))
+                    # Zawsze „media/…”, niezależnie od tego, gdzie leży MEDIA_ROOT
+                    zf.write(path, arcname='media/' + os.path.relpath(path, media_root).replace(os.sep, '/'))
 
         zf.writestr('MANIFEST_BACKUP.txt', (
             'KOPIA ZAPASOWA APLIKACJI KOLEKCJI\n'
@@ -49,9 +50,9 @@ def write_backup_zip(fileobj, generated_by='system'):
             f'Wygenerowano przez: {generated_by}\n\n'
             'Zawartość:\n'
             '1. db.sqlite3 — plik bazy SQLite (jeśli aplikacja jej używa)\n'
-            '2. database_dump.json — zrzut danych: kolekcje, portfolio/CV, budżet, użytkownicy\n'
+            '2. database_dump.json — zrzut danych: kolekcje, wypożyczenia, portfolio/CV, użytkownicy\n'
             '3. media/ — wszystkie wgrane zdjęcia\n\n'
-            'Przywracanie: wypakuj db.sqlite3 i media/ do folderu aplikacji\n'
-            '(albo: python manage.py loaddata database_dump.json na pustej bazie po migrate).\n'
+            'Przywracanie: python manage.py przywroc_kopie <ten_plik.zip>\n'
+            '(najpierw z --sprawdz, żeby zobaczyć, co jest w środku).\n'
         ).encode('utf-8'))
     return fileobj

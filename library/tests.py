@@ -221,6 +221,49 @@ class BookDataSourcesTests(TestCase):
         self.assertTrue(any('openlibrary' in u for u in seen[1:]))
         self.assertEqual(data['cover_url'], seen[0])
 
+    MARC_TMPL = ('<record xmlns="http://www.loc.gov/MARC21/slim">{fields}</record>')
+
+    def marc(self, *fields):
+        xml = ''
+        for tag, subs in fields:
+            xml += f'<datafield tag="{tag}" ind1=" " ind2=" ">' + ''.join(
+                f'<subfield code="{c}">{v}</subfield>' for c, v in subs) + '</datafield>'
+        return self.MARC_TMPL.format(fields=xml).encode('utf-8')
+
+    def test_marc_skips_publisher_imprint_series(self):
+        from library.book_services import parse_marcxml
+        d = parse_marcxml(self.marc(
+            ('245', [('a', 'Niedźwiedź i motyl /'), ('c', 'scen. Simon Spurrier.')]),
+            ('490', [('a', 'Klub Świata Komiksu ;'), ('v', 'album 3765')]),
+            ('490', [('a', 'Wiedźmin ;'), ('v', 't. 10')]),
+        ))
+        self.assertEqual(d['title'], 'Niedźwiedź i motyl')
+        self.assertEqual(d['series'], 'Wiedźmin')
+        self.assertEqual(d['volume'], '10')
+        self.assertEqual(d['publisher_series'], 'Klub Świata Komiksu ; album 3765')
+
+    def test_marc_series_from_title_parts(self):
+        from library.book_services import parse_marcxml
+        d = parse_marcxml(self.marc(
+            ('245', [('a', 'Wiedźmin.'), ('n', 'T. 10,'), ('p', 'Niedźwiedź i motyl /')]),
+            ('490', [('a', 'Klub Świata Komiksu ;'), ('v', 'album 3765')]),
+        ))
+        self.assertEqual((d['title'], d['series'], d['volume']), ('Niedźwiedź i motyl', 'Wiedźmin', '10'))
+
+    def test_marc_only_imprint_leaves_series_empty(self):
+        from library.book_services import parse_marcxml
+        d = parse_marcxml(self.marc(
+            ('245', [('a', 'Niedźwiedź i motyl')]),
+            ('490', [('a', 'Klub Świata Komiksu'), ('v', 'album 3765')]),
+        ))
+        self.assertNotIn('series', d)
+        self.assertNotIn('volume', d)
+
+    def test_marc_regular_series_kept(self):
+        from library.book_services import parse_marcxml
+        d = parse_marcxml(self.marc(('245', [('a', 'Krew elfów')]), ('490', [('a', 'Saga o wiedźminie ;'), ('v', 't. 3')])))
+        self.assertEqual((d['series'], d['volume']), ('Saga o wiedźminie', '3'))
+
     def test_parse_marcxml(self):
         from library.book_services import parse_marcxml
         d = parse_marcxml((self.FIXTURES / 'marc_sample.xml').read_bytes())
