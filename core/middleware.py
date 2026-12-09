@@ -20,6 +20,7 @@ class RequireLoginMiddleware:
                 '/static/',
                 '/media/',
                 '/cv/p/',   # publiczne wersje CV (tajny klucz w adresie; nieaktywne wersje zwracają 404)
+                '/manifest.webmanifest', '/sw.js', '/offline/',  # aplikacja na telefon (PWA)
                 '/portfolio/',  # publiczne portfolio i albumy (tajny klucz w adresie), warianty zdjęć z albumów publicznych
             ]
             

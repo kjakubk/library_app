@@ -1,0 +1,25 @@
+{% extends 'library/base.html' %}
+{% block title %}Edytuj — lista życzeń{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="card bg-body shadow-sm border rounded-4 mx-auto" style="max-width: 720px;">
+        <div class="card-body p-3 p-md-4">
+            <h1 class="h5 fw-bold mb-3">Edytuj: {{ item.title }}</h1>
+            <form method="POST" class="row g-3">
+                {% csrf_token %}
+                {% for f in form %}
+                    <div class="col-12 {% if f.name != 'title' and f.name != 'notes' and f.name != 'link' %}col-md-6{% endif %}">
+                        <label class="form-label small fw-bold text-muted" for="{{ f.id_for_label }}">{{ f.label }}</label>
+                        {{ f }}
+                        {% if f.errors %}<div class="text-danger small">{{ f.errors|striptags }}</div>{% endif %}
+                    </div>
+                {% endfor %}
+                <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
+                    <a href="{% url 'wishlist' %}" class="btn btn-outline-secondary px-4">Anuluj</a>
+                    <button type="submit" class="btn btn-primary px-4">Zapisz</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends 'library/base.html' %}
-{% load humanize_pl %}
+{% load humanize_pl photo_tags %}
 
 {% block title %}Mój gabinet — kolekcje{% endblock %}
 
@@ -58,6 +58,51 @@
     </div>
 
     <div class="col-12 col-xl-4">
+        {% if photo_of_day %}
+        <a href="{% if photo_of_day.album_id %}{% url 'portfolio_album' photo_of_day.album_id %}{% else %}{% url 'portfolio_gallery' %}{% endif %}#z-{{ photo_of_day.pk }}" class="photo-of-day mb-4" style="--c: {{ photo_of_day.color|default:'#2a2a2a' }}">
+            <img src="{{ photo_of_day|rendition:960 }}" alt="{{ photo_of_day.title|default:'' }}" loading="lazy">
+            <span class="pod-caption">
+                <span class="pod-label">Zdjęcie dnia</span>
+                <span class="pod-title">{{ photo_of_day.title|default:photo_of_day.location|default:"Z portfolio" }}</span>
+            </span>
+        </a>
+        {% endif %}
+
+        {% if home_loans or home_wishes or home_backup %}
+        <div class="panel mb-4">
+            <div class="panel-head">
+                <h2 class="panel-title">Do ogarnięcia</h2>
+                {% if overdue_loans %}<span class="badge text-bg-danger">{{ overdue_loans }} po terminie</span>{% endif %}
+            </div>
+            {% for row in home_loans %}
+                <a href="{{ row.url|default:'#' }}#wypozyczenia" class="quick-link">
+                    <i class="bi bi-person-up {% if row.loan.is_overdue %}text-danger{% endif %}"></i>
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="d-block text-truncate">{{ row.title }}</span>
+                        <span class="d-block small text-muted text-truncate">u: {{ row.loan.borrower }}{% if row.loan.due_on %} · zwrot {{ row.loan.due_on|date:"d.m" }}{% endif %}{% if row.loan.is_overdue %} — <span class="text-danger">po terminie</span>{% endif %}</span>
+                    </span>
+                </a>
+            {% endfor %}
+            {% for w in home_wishes %}
+                <a href="{% url 'wishlist' %}" class="quick-link">
+                    <i class="bi bi-bag-heart {% if w.priority == 1 %}text-danger{% endif %}"></i>
+                    <span class="flex-grow-1 overflow-hidden">
+                        <span class="d-block text-truncate">{{ w.title }}</span>
+                        <span class="d-block small text-muted text-truncate">{{ w.get_priority_display }}{% if w.target_price is not None %} · do {{ w.target_price|zl }}{% endif %}</span>
+                    </span>
+                </a>
+            {% endfor %}
+            {% if home_backup %}
+                <div class="quick-link">
+                    <i class="bi {% if home_backup.ok %}bi-shield-check text-success{% else %}bi-shield-exclamation text-danger{% endif %}"></i>
+                    <span class="flex-grow-1 small">
+                        {% if home_backup.ok %}Kopia zapasowa: {{ home_backup.at|date:"j E, H:i" }}{% else %}Kopia zapasowa wymaga uwagi{% if home_backup.error %}: {{ home_backup.error|truncatechars:80 }}{% else %} — ostatnia {{ home_backup.at|date:"j E" }}{% endif %}{% endif %}
+                    </span>
+                </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
         <div class="panel mb-4">
             <div class="panel-head">
                 <h2 class="panel-title">Ostatnio dodane</h2>
@@ -85,6 +130,9 @@
             <div class="panel-head"><h2 class="panel-title">Na skróty</h2></div>
             <div>
                 <a href="{% url 'loan_list' %}" class="quick-link"><i class="bi bi-person-up"></i> Wypożyczenia{% if nav_active_loans %} <span class="badge rounded-pill text-bg-secondary ms-1">{{ nav_active_loans }}</span>{% endif %} <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
+            </div>
+            <div>
+                <a href="{% url 'wishlist' %}" class="quick-link"><i class="bi bi-bag-heart"></i> Lista życzeń{% if nav_wishlist %} <span class="badge rounded-pill text-bg-secondary ms-1">{{ nav_wishlist }}</span>{% endif %} <i class="bi bi-chevron-right ms-auto text-muted"></i></a>
             </div>
             <div class="acc-book">
                 <a href="{% url 'book_create' %}" class="quick-link"><i class="bi bi-upc-scan"></i> Dodaj książkę po ISBN <i class="bi bi-chevron-right ms-auto text-muted"></i></a>

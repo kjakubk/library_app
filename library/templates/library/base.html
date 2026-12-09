@@ -14,6 +14,11 @@
             } catch (e) {}
         })();
     </script>
+    <link rel="manifest" href="{% url 'pwa_manifest' %}">
+    <link rel="apple-touch-icon" href="{% static 'pwa/apple-touch-icon.png' %}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Gabinet">
     <meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
     <link rel="preload" href="{% static 'fonts/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
@@ -56,6 +61,9 @@
         {% endfor %}
         <a href="{% url 'loan_list' %}" class="nav-link-app {% if '/kolekcje/wypozyczenia/' in request.path %}active{% endif %}">
             <i class="bi bi-person-up"></i> Wypożyczenia {% if nav_active_loans %}<span class="count">{{ nav_active_loans }}</span>{% endif %}
+        </a>
+        <a href="{% url 'wishlist' %}" class="nav-link-app {% if '/kolekcje/lista-zyczen/' in request.path %}active{% endif %}">
+            <i class="bi bi-bag-heart"></i> Lista życzeń {% if nav_wishlist %}<span class="count">{{ nav_wishlist }}</span>{% endif %}
         </a>
 
 
@@ -154,6 +162,7 @@
                 <a href="{% url c.url %}" class="sheet-tile acc-{{ c.key }}"><i class="bi {{ c.icon }}"></i>{{ c.name }}<span class="text-muted fw-normal">{{ c.count }}</span></a>
             {% endfor %}
             <a href="{% url 'loan_list' %}" class="sheet-tile"><i class="bi bi-person-up"></i>Wypożyczenia<span class="text-muted fw-normal">{{ nav_active_loans }}</span></a>
+            <a href="{% url 'wishlist' %}" class="sheet-tile"><i class="bi bi-bag-heart"></i>Lista życzeń<span class="text-muted fw-normal">{{ nav_wishlist }}</span></a>
         </div>
     </div>
 </div>
@@ -322,6 +331,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
+</script>
+<script>
+    // Aplikacja na telefon: rejestracja service workera (działa tylko przez HTTPS lub na localhost)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('{% url "pwa_sw" %}', { scope: '/' }).catch(function () {}); });
+    }
 </script>
 </body>
 </html>

@@ -12,9 +12,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from core.net_utils import safe_download_image, guess_image_extension
-from .forms import BookForm, VinylRecordForm, PorcelainForm, BoardGameForm, VideoGameForm, ConsoleHardwareForm, AntiqueForm, DigitalGameForm
+from .forms import BookForm, PorcelainForm
 from .pagination import paginate
-from .models import BoardGame, Book, Porcelain, VideoGame, VinylRecord, ConsoleHardware, Antique, DigitalGame, CATEGORY_CHOICES
+from .models import Book, Porcelain, VideoGame, DigitalGame, CATEGORY_CHOICES
 from .book_services import (
     get_unified_book_data,
     download_and_save_book_cover,
@@ -205,7 +205,7 @@ def porcelain_create(request):
             }
             form = PorcelainForm(initial=initial_data, instance=Porcelain(signature=template_item.signature))
         else:
-            form = PorcelainForm()
+            form = PorcelainForm(initial={k: v for k, v in request.GET.items() if k in PorcelainForm.base_fields})
         
     return render(request, 'library/porcelain_form.html', {
         'form': form, 
@@ -306,394 +306,15 @@ def porcelain_delete(request, pk):
 # 2. PŁYTY WINYLOWE
 # ==========================================
 
-@login_required
-def vinyl_list(request):
-    """Lista płyt winylowych z wyszukiwaniem, filtrowaniem i bogatymi statystykami."""
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'artist')
-    selected_genre = request.GET.get('genre', '').strip()
-    
-    all_items = VinylRecord.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(artist__icontains=query) |
-            Q(title__icontains=query) |
-            Q(label__icontains=query)
-        )
-
-    if selected_genre:
-        items = items.filter(genre=selected_genre)
-
-    sort_mapping = {
-        'artist': 'artist',
-        '-artist': '-artist',
-        'title': 'title',
-        '-title': '-title',
-        'release_year': 'release_year',
-        '-release_year': '-release_year',
-        'condition': 'condition',
-        '-condition': '-condition',
-    }
-    
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-
-    total_collection_count = all_items.count()
-    available_genres = VinylRecord.objects.exclude(genre__isnull=True).exclude(genre__exact='').values_list('genre', flat=True).distinct().order_by('genre')
-    available_artists = VinylRecord.objects.exclude(artist__isnull=True).exclude(artist__exact='').values_list('artist', flat=True).distinct().order_by('artist')
-
-    total_genres_count = available_genres.count()
-    total_artists_count = available_artists.count()
-    items_with_covers = all_items.filter(
-        (Q(front_cover__isnull=False) & ~Q(front_cover='')) |
-        (Q(back_cover__isnull=False) & ~Q(back_cover=''))
-    ).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-
-    raw_genre_stats = VinylRecord.objects.exclude(genre__isnull=True).exclude(genre__exact='').values('genre').annotate(count=Count('id')).order_by('-count')[:6]
-    genre_stats = []
-    for s in raw_genre_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        genre_stats.append({'genre': s['genre'], 'count': s['count'], 'pct': pct})
-
-    raw_artist_stats = VinylRecord.objects.exclude(artist__isnull=True).exclude(artist__exact='').values('artist').annotate(count=Count('id')).order_by('-count')[:6]
-    artist_stats = []
-    for s in raw_artist_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        artist_stats.append({'artist': s['artist'], 'count': s['count'], 'pct': pct})
-
-    top_genre = genre_stats[0]['genre'] if genre_stats else '—'
-    top_artist = artist_stats[0]['artist'] if artist_stats else '—'
-
-    total_count = items.count()
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'artist_stats': artist_stats,
-        'genre_stats': genre_stats,
-        'total_collection_count': total_collection_count,
-        'total_artists_count': total_artists_count,
-        'total_genres_count': total_genres_count,
-        'items_with_covers': items_with_covers,
-        'photo_coverage_pct': photo_coverage_pct,
-        'top_artist': top_artist,
-        'top_genre': top_genre,
-        'total_count': total_count,
-        'current_sort': sort_by,
-        'available_genres': available_genres,
-        'selected_genre': selected_genre,
-    }
-    return render(request, 'library/vinyl_list.html', context)
-
-
-@login_required
-def vinyl_create(request):
-    """Dodawanie nowej płyty winylowej."""
-    if request.method == 'POST':
-        form = VinylRecordForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Płyta winylowa została pomyślnie dodana!')
-            return redirect('vinyl_list')
-    else:
-        form = VinylRecordForm()
-    
-    return render(request, 'library/vinyl_form.html', {'form': form, 'is_edit': False})
-
-
-@login_required
-def vinyl_edit(request, pk):
-    """Edycja płyty winylowej."""
-    item = get_object_or_404(VinylRecord, pk=pk)
-    if request.method == 'POST':
-        form = VinylRecordForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Zaktualizowano dane płyty winylowej.')
-            return redirect('vinyl_list')
-    else:
-        form = VinylRecordForm(instance=item)
-    
-    return render(request, 'library/vinyl_form.html', {'form': form, 'item': item, 'is_edit': True})
-
-
-@login_required
-def vinyl_delete(request, pk):
-    """Usuwanie płyty winylowej."""
-    item = get_object_or_404(VinylRecord, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Płyta winylowa została usunięta.')
-        return redirect('vinyl_list')
-    return redirect('vinyl_list')
-
 
 # ==========================================
 # 3. GRY WIDEO
 # ==========================================
 
-@login_required
-def video_game_list(request):
-    """Lista gier wideo z filtrowaniem i bogatymi statystykami."""
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'title')
-    selected_platform = request.GET.get('platform', '').strip()
-    selected_genre = request.GET.get('genre', '').strip()
-    
-    all_items = VideoGame.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(title__icontains=query) |
-            Q(platform__icontains=query) |
-            Q(genre__icontains=query)
-        )
-
-    if selected_platform:
-        items = items.filter(platform=selected_platform)
-
-    if selected_genre:
-        items = items.filter(genre=selected_genre)
-
-    sort_mapping = {
-        'title': 'title', '-title': '-title',
-        'platform': 'platform', '-platform': '-platform',
-        'release_year': 'release_year', '-release_year': '-release_year',
-        'condition': 'condition', '-condition': '-condition',
-    }
-    
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-
-    total_collection_count = all_items.count()
-    available_platforms = VideoGame.objects.exclude(platform__isnull=True).exclude(platform__exact='').values_list('platform', flat=True).distinct().order_by('platform')
-    available_genres = VideoGame.objects.exclude(genre__isnull=True).exclude(genre__exact='').values_list('genre', flat=True).distinct().order_by('genre')
-
-    total_platforms_count = available_platforms.count()
-    total_genres_count = available_genres.count()
-    items_with_covers = all_items.filter(
-        (Q(cover_image__isnull=False) & ~Q(cover_image='')) |
-        (Q(media_image__isnull=False) & ~Q(media_image=''))
-    ).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-
-    raw_platform_stats = VideoGame.objects.exclude(platform__isnull=True).exclude(platform__exact='').values('platform').annotate(count=Count('id')).order_by('-count')[:6]
-    platform_stats = []
-    for s in raw_platform_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        platform_stats.append({'platform': s['platform'], 'count': s['count'], 'pct': pct})
-
-    raw_genre_stats = VideoGame.objects.exclude(genre__isnull=True).exclude(genre__exact='').values('genre').annotate(count=Count('id')).order_by('-count')[:6]
-    genre_stats = []
-    for s in raw_genre_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        genre_stats.append({'genre': s['genre'], 'count': s['count'], 'pct': pct})
-
-    top_platform = platform_stats[0]['platform'] if platform_stats else '—'
-    top_genre = genre_stats[0]['genre'] if genre_stats else '—'
-
-    total_count = items.count()
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'platform_stats': platform_stats,
-        'genre_stats': genre_stats,
-        'total_collection_count': total_collection_count,
-        'total_platforms_count': total_platforms_count,
-        'total_genres_count': total_genres_count,
-        'items_with_covers': items_with_covers,
-        'photo_coverage_pct': photo_coverage_pct,
-        'top_platform': top_platform,
-        'top_genre': top_genre,
-        'total_count': total_count,
-        'current_sort': sort_by,
-        'available_platforms': available_platforms,
-        'available_genres': available_genres,
-        'selected_platform': selected_platform,
-        'selected_genre': selected_genre,
-    }
-    return render(request, 'library/video_game_list.html', context)
-
-
-@login_required
-def video_game_create(request):
-    """Dodawanie nowej gry wideo."""
-    if request.method == 'POST':
-        form = VideoGameForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Gra wideo została dodana do kolekcji!')
-            return redirect('video_game_list')
-    else:
-        form = VideoGameForm()
-    
-    return render(request, 'library/video_game_form.html', {'form': form, 'is_edit': False})
-
-
-@login_required
-def video_game_edit(request, pk):
-    """Edycja gry wideo."""
-    item = get_object_or_404(VideoGame, pk=pk)
-    if request.method == 'POST':
-        form = VideoGameForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Zaktualizowano dane gry.')
-            return redirect('video_game_list')
-    else:
-        form = VideoGameForm(instance=item)
-    
-    return render(request, 'library/video_game_form.html', {'form': form, 'item': item, 'is_edit': True})
-
-
-@login_required
-def video_game_delete(request, pk):
-    """Usuwanie gry wideo."""
-    item = get_object_or_404(VideoGame, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Gra została usunięta z kolekcji.')
-        return redirect('video_game_list')
-    return redirect('video_game_list')
-
 
 # ==========================================
 # 4. GRY PLANSZOWE
 # ==========================================
-
-@login_required
-def board_game_list(request):
-    """Lista gier planszowych z filtrowaniem i bogatymi statystykami."""
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'title')
-    selected_category = request.GET.get('category', '').strip()
-    selected_publisher = request.GET.get('publisher', '').strip()
-    
-    all_items = BoardGame.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(title__icontains=query) |
-            Q(publisher__icontains=query) |
-            Q(category__icontains=query)
-        )
-
-    if selected_category:
-        items = items.filter(category=selected_category)
-
-    if selected_publisher:
-        items = items.filter(publisher=selected_publisher)
-
-    sort_mapping = {
-        'title': 'title', '-title': '-title',
-        'publisher': 'publisher', '-publisher': '-publisher',
-        'release_year': 'release_year', '-release_year': '-release_year',
-        'condition': 'condition', '-condition': '-condition',
-    }
-    
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-
-    total_collection_count = all_items.count()
-    available_categories = BoardGame.objects.exclude(category__isnull=True).exclude(category__exact='').values_list('category', flat=True).distinct().order_by('category')
-    available_publishers = BoardGame.objects.exclude(publisher__isnull=True).exclude(publisher__exact='').values_list('publisher', flat=True).distinct().order_by('publisher')
-
-    total_categories_count = available_categories.count()
-    total_publishers_count = available_publishers.count()
-    items_with_covers = all_items.filter(
-        (Q(box_image__isnull=False) & ~Q(box_image='')) |
-        (Q(board_image__isnull=False) & ~Q(board_image=''))
-    ).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-
-    raw_category_stats = BoardGame.objects.exclude(category__isnull=True).exclude(category__exact='').values('category').annotate(count=Count('id')).order_by('-count')[:6]
-    category_stats = []
-    for s in raw_category_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        category_stats.append({'category': s['category'], 'count': s['count'], 'pct': pct})
-
-    raw_pub_stats = BoardGame.objects.exclude(publisher__isnull=True).exclude(publisher__exact='').values('publisher').annotate(count=Count('id')).order_by('-count')[:6]
-    publisher_stats = []
-    for s in raw_pub_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        publisher_stats.append({'publisher': s['publisher'], 'count': s['count'], 'pct': pct})
-
-    top_category = category_stats[0]['category'] if category_stats else '—'
-    top_publisher = publisher_stats[0]['publisher'] if publisher_stats else '—'
-
-    total_count = items.count()
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'category_stats': category_stats,
-        'publisher_stats': publisher_stats,
-        'total_collection_count': total_collection_count,
-        'total_categories_count': total_categories_count,
-        'total_publishers_count': total_publishers_count,
-        'items_with_covers': items_with_covers,
-        'photo_coverage_pct': photo_coverage_pct,
-        'top_category': top_category,
-        'top_publisher': top_publisher,
-        'total_count': total_count,
-        'current_sort': sort_by,
-        'available_categories': available_categories,
-        'available_publishers': available_publishers,
-        'selected_category': selected_category,
-        'selected_publisher': selected_publisher,
-    }
-    return render(request, 'library/board_game_list.html', context)
-
-
-@login_required
-def board_game_create(request):
-    """Dodawanie nowej gry planszowej."""
-    if request.method == 'POST':
-        form = BoardGameForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Gra planszowa została dodana do kolekcji!')
-            return redirect('board_game_list')
-    else:
-        form = BoardGameForm()
-    
-    return render(request, 'library/board_game_form.html', {'form': form, 'is_edit': False})
-
-
-@login_required
-def board_game_edit(request, pk):
-    """Edycja gry planszowej."""
-    item = get_object_or_404(BoardGame, pk=pk)
-    if request.method == 'POST':
-        form = BoardGameForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Zaktualizowano dane gry planszowej.')
-            return redirect('board_game_list')
-    else:
-        form = BoardGameForm(instance=item)
-    
-    return render(request, 'library/board_game_form.html', {'form': form, 'item': item, 'is_edit': True})
-
-
-@login_required
-def board_game_delete(request, pk):
-    """Usuwanie gry planszowej."""
-    item = get_object_or_404(BoardGame, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Gra planszowa została usunięta.')
-        return redirect('board_game_list')
-    return redirect('board_game_list')
 
 
 # ==========================================
@@ -833,10 +454,14 @@ def book_create(request):
                 messages.success(request, f"Książka '{book.title}' została pomyślnie dodana!")
                 return redirect('book_list')
     else:
-        form = BookForm()
+        # Wstępne wartości z adresu (lista życzeń, skrót „Skanuj książkę” z ekranu głównego telefonu)
+        form = BookForm(initial={k: v for k, v in request.GET.items() if k in BookForm.base_fields})
         image_url = ''
-        
-    return render(request, 'library/book_form.html', {'form': form, 'cover_url': image_url})
+
+    from . import duplicates
+    return render(request, 'library/book_form.html', {
+        'form': form, 'cover_url': image_url, 'duplicates': duplicates.find_for_form('book', form),
+    })
 
 
 @login_required
@@ -1046,390 +671,16 @@ def toggle_book_read(request, pk):
 # 6. KONSOLE I AKCESORIA
 # ==========================================
 
-@login_required
-def console_list(request):
-    """Lista konsol i akcesoriów z filtrowaniem, sortowaniem i bogatymi statystykami."""
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'name')
-    selected_manufacturer = request.GET.get('manufacturer', '').strip()
-    selected_category = request.GET.get('category', '').strip()
-
-    all_items = ConsoleHardware.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(name__icontains=query) |
-            Q(manufacturer__icontains=query) |
-            Q(category__icontains=query)
-        )
-
-    if selected_manufacturer:
-        items = items.filter(manufacturer=selected_manufacturer)
-
-    if selected_category:
-        items = items.filter(category=selected_category)
-
-    sort_mapping = {
-        'name': 'name', '-name': '-name',
-        'manufacturer': 'manufacturer', '-manufacturer': '-manufacturer',
-        'category': 'category', '-category': '-category',
-        'release_year': 'release_year', '-release_year': '-release_year',
-        'condition': 'condition', '-condition': '-condition',
-        'price': 'price', '-price': '-price',
-    }
-
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-
-    total_collection_count = all_items.count()
-    available_manufacturers = ConsoleHardware.objects.exclude(manufacturer__isnull=True).exclude(manufacturer__exact='').values_list('manufacturer', flat=True).distinct().order_by('manufacturer')
-    available_categories = ConsoleHardware.objects.exclude(category__isnull=True).exclude(category__exact='').values_list('category', flat=True).distinct().order_by('category')
-
-    total_manufacturers_count = available_manufacturers.count()
-    total_categories_count = available_categories.count()
-    items_with_covers = all_items.filter(Q(image__isnull=False) & ~Q(image='')).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-
-    raw_mfg_stats = ConsoleHardware.objects.exclude(manufacturer__isnull=True).exclude(manufacturer__exact='').values('manufacturer').annotate(count=Count('id')).order_by('-count')[:6]
-    manufacturer_stats = []
-    for s in raw_mfg_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        manufacturer_stats.append({'manufacturer': s['manufacturer'], 'count': s['count'], 'pct': pct})
-
-    raw_cat_stats = ConsoleHardware.objects.exclude(category__isnull=True).exclude(category__exact='').values('category').annotate(count=Count('id')).order_by('-count')[:6]
-    category_stats = []
-    for s in raw_cat_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        category_stats.append({'category': s['category'], 'count': s['count'], 'pct': pct})
-
-    top_manufacturer = manufacturer_stats[0]['manufacturer'] if manufacturer_stats else '—'
-    top_category = category_stats[0]['category'] if category_stats else '—'
-    total_count = items.count()
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'query': query,
-        'total_count': total_count,
-        'total_collection_count': total_collection_count,
-        'total_manufacturers_count': total_manufacturers_count,
-        'total_categories_count': total_categories_count,
-        'photo_coverage_pct': photo_coverage_pct,
-        'items_with_covers': items_with_covers,
-        'available_manufacturers': available_manufacturers,
-        'available_categories': available_categories,
-        'selected_manufacturer': selected_manufacturer,
-        'selected_category': selected_category,
-        'manufacturer_stats': manufacturer_stats,
-        'category_stats': category_stats,
-        'top_manufacturer': top_manufacturer,
-        'top_category': top_category,
-        'current_sort': sort_by,
-    }
-    return render(request, 'library/console_list.html', context)
-
-@login_required
-def console_create(request):
-    if request.method == 'POST':
-        form = ConsoleHardwareForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Pomyślnie dodano element.')
-            return redirect('console_list')
-    else:
-        form = ConsoleHardwareForm()
-    return render(request, 'library/console_form.html', {'form': form, 'title': 'Dodaj konsolę lub akcesorium'})
-
-@login_required
-def console_update(request, pk):
-    item = get_object_or_404(ConsoleHardware, pk=pk)
-    if request.method == 'POST':
-        form = ConsoleHardwareForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Zaktualizowano pomyślnie.')
-            return redirect('console_list')
-    else:
-        form = ConsoleHardwareForm(instance=item)
-    return render(request, 'library/console_form.html', {'form': form, 'title': 'Edytuj konsolę lub akcesorium', 'item': item})
-
-@login_required
-def console_delete(request, pk):
-    item = get_object_or_404(ConsoleHardware, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Usunięto pomyślnie.')
-        return redirect('console_list')
-    return redirect('console_list')
-
 
 # ==========================================
 # 7. INNE ANTYKI
 # ==========================================
-
-@login_required
-def antique_list(request):
-    """Lista antyków z filtrowaniem, sortowaniem i bogatymi statystykami."""
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'name')
-    selected_material = request.GET.get('material', '').strip()
-    selected_style = request.GET.get('style', '').strip()
-
-    all_items = Antique.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(name__icontains=query) |
-            Q(material__icontains=query) |
-            Q(style__icontains=query)
-        )
-
-    if selected_material:
-        items = items.filter(material=selected_material)
-
-    if selected_style:
-        items = items.filter(style=selected_style)
-
-    sort_mapping = {
-        'name': 'name', '-name': '-name',
-        'material': 'material', '-material': '-material',
-        'style': 'style', '-style': '-style',
-        'year_of_origin': 'year_of_origin', '-year_of_origin': '-year_of_origin',
-        'condition': 'condition', '-condition': '-condition',
-        'price': 'price', '-price': '-price',
-    }
-
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-
-    total_collection_count = all_items.count()
-    available_materials = Antique.objects.exclude(material__isnull=True).exclude(material__exact='').values_list('material', flat=True).distinct().order_by('material')
-    available_styles = Antique.objects.exclude(style__isnull=True).exclude(style__exact='').values_list('style', flat=True).distinct().order_by('style')
-
-    total_materials_count = available_materials.count()
-    total_styles_count = available_styles.count()
-    items_with_covers = all_items.filter(Q(image__isnull=False) & ~Q(image='')).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-
-    raw_mat_stats = Antique.objects.exclude(material__isnull=True).exclude(material__exact='').values('material').annotate(count=Count('id')).order_by('-count')[:6]
-    material_stats = []
-    for s in raw_mat_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        material_stats.append({'material': s['material'], 'count': s['count'], 'pct': pct})
-
-    raw_style_stats = Antique.objects.exclude(style__isnull=True).exclude(style__exact='').values('style').annotate(count=Count('id')).order_by('-count')[:6]
-    style_stats = []
-    for s in raw_style_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        style_stats.append({'style': s['style'], 'count': s['count'], 'pct': pct})
-
-    top_material = material_stats[0]['material'] if material_stats else '—'
-    top_style = style_stats[0]['style'] if style_stats else '—'
-    total_count = items.count()
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'query': query,
-        'total_count': total_count,
-        'total_collection_count': total_collection_count,
-        'total_materials_count': total_materials_count,
-        'total_styles_count': total_styles_count,
-        'photo_coverage_pct': photo_coverage_pct,
-        'items_with_covers': items_with_covers,
-        'available_materials': available_materials,
-        'available_styles': available_styles,
-        'selected_material': selected_material,
-        'selected_style': selected_style,
-        'material_stats': material_stats,
-        'style_stats': style_stats,
-        'top_material': top_material,
-        'top_style': top_style,
-        'current_sort': sort_by,
-    }
-    return render(request, 'library/antique_list.html', context)
-
-@login_required
-def antique_create(request):
-    if request.method == 'POST':
-        form = AntiqueForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Pomyślnie dodano antyk.')
-            return redirect('antique_list')
-    else:
-        form = AntiqueForm()
-    return render(request, 'library/antique_form.html', {'form': form, 'title': 'Dodaj antyk'})
-
-@login_required
-def antique_update(request, pk):
-    item = get_object_or_404(Antique, pk=pk)
-    if request.method == 'POST':
-        form = AntiqueForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Zaktualizowano antyk.')
-            return redirect('antique_list')
-    else:
-        form = AntiqueForm(instance=item)
-    return render(request, 'library/antique_form.html', {'form': form, 'title': 'Edytuj antyk', 'item': item})
-
-@login_required
-def antique_delete(request, pk):
-    item = get_object_or_404(Antique, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Usunięto pomyślnie.')
-        return redirect('antique_list')
-    return redirect('antique_list')
 
 
 # ==========================================
 # 8. GRY CYFROWE
 # ==========================================
 
-@login_required
-def digital_game_list(request):
-    query = request.GET.get('q', '').strip()
-    sort_by = request.GET.get('sort', 'title')
-    selected_platform = request.GET.get('platform', '').strip()
-    selected_genre = request.GET.get('genre', '').strip()
-    
-    all_items = DigitalGame.objects.all()
-    items = all_items
-
-    if query:
-        items = items.filter(
-            Q(title__icontains=query) | 
-            Q(platform__icontains=query) |
-            Q(genre__icontains=query)
-        )
-    if selected_platform:
-        items = items.filter(platform=selected_platform)
-    if selected_genre:
-        items = items.filter(genre=selected_genre)
-
-    sort_mapping = {
-        'title': 'title', '-title': '-title',
-        'platform': 'platform', '-platform': '-platform',
-        'release_year': 'release_year', '-release_year': '-release_year'
-    }
-    
-    if sort_by in sort_mapping:
-        items = items.order_by(sort_mapping[sort_by])
-    else:
-        items = items.order_by('title')
-
-    # Statistics
-    total_collection_count = all_items.count()
-    available_platforms = DigitalGame.objects.exclude(platform__isnull=True).exclude(platform__exact='').values_list('platform', flat=True).distinct().order_by('platform')
-    available_genres = DigitalGame.objects.exclude(genre__isnull=True).exclude(genre__exact='').values_list('genre', flat=True).distinct().order_by('genre')
-    
-    total_platforms_count = available_platforms.count()
-    total_genres_count = available_genres.count()
-    
-    items_with_covers = all_items.filter(
-        Q(cover_image__isnull=False) & ~Q(cover_image='')
-    ).count()
-    photo_coverage_pct = round((items_with_covers / total_collection_count) * 100, 1) if total_collection_count else 0
-    
-    raw_platform_stats = DigitalGame.objects.exclude(platform__isnull=True).exclude(platform__exact='').values('platform').annotate(count=Count('id')).order_by('-count')[:6]
-    platform_stats = []
-    for s in raw_platform_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        platform_stats.append({'platform': s['platform'], 'count': s['count'], 'pct': pct})
-        
-    top_platform = platform_stats[0]['platform'] if platform_stats else 'Brak'
-    
-    raw_genre_stats = DigitalGame.objects.exclude(genre__isnull=True).exclude(genre__exact='').values('genre').annotate(count=Count('id')).order_by('-count')[:6]
-    genre_stats = []
-    for s in raw_genre_stats:
-        pct = round((s['count'] / total_collection_count) * 100, 1) if total_collection_count else 0
-        genre_stats.append({'genre': s['genre'], 'count': s['count'], 'pct': pct})
-
-    page_obj = paginate(request, items)
-    context = {
-        'items': page_obj,
-        'page_obj': page_obj,
-        'total_count': items.count(),
-
-        # Dashboard stats
-        'total_collection_count': total_collection_count,
-        'total_platforms_count': total_platforms_count,
-        'total_genres_count': total_genres_count,
-        'photo_coverage_pct': photo_coverage_pct,
-        'platform_stats': platform_stats,
-        'genre_stats': genre_stats,
-        'top_platform': top_platform,
-
-        'platforms': available_platforms,
-        'genres': available_genres,
-        'available_platforms': available_platforms,
-        'available_genres': available_genres,
-        'selected_platform': selected_platform,
-        'selected_genre': selected_genre,
-        'query': query,
-        'current_sort': sort_by,
-        'active_kolekcje': True
-    }
-    return render(request, 'library/digital_game_list.html', context)
-
-@login_required
-def digital_game_create(request):
-    if request.method == 'POST':
-        form = DigitalGameForm(request.POST, request.FILES)
-        if form.is_valid():
-            game = form.save(commit=False)
-            remote_cover_url = (request.POST.get('remote_cover_url') or '').strip()
-            if remote_cover_url and not request.FILES.get('cover_image'):
-                _attach_remote_image(game.cover_image, remote_cover_url, f'cover_{game.title}')
-            game.save()
-            messages.success(request, 'Dodano grę cyfrową!')
-            return redirect('digital_game_list')
-    else:
-        form = DigitalGameForm()
-    
-    return render(request, 'library/digital_game_form.html', {
-        'form': form, 
-        'is_edit': False,
-        'active_kolekcje': True
-    })
-
-@login_required
-def digital_game_edit(request, pk):
-    item = get_object_or_404(DigitalGame, pk=pk)
-    if request.method == 'POST':
-        form = DigitalGameForm(request.POST, request.FILES, instance=item)
-        if form.is_valid():
-            game = form.save(commit=False)
-            remote_cover_url = (request.POST.get('remote_cover_url') or '').strip()
-            if remote_cover_url and not request.FILES.get('cover_image'):
-                _attach_remote_image(game.cover_image, remote_cover_url, f'cover_{game.title}')
-            game.save()
-            messages.success(request, 'Zaktualizowano grę!')
-            return redirect('digital_game_list')
-    else:
-        form = DigitalGameForm(instance=item)
-    
-    return render(request, 'library/digital_game_form.html', {
-        'form': form, 
-        'is_edit': True, 
-        'item': item,
-        'active_kolekcje': True
-    })
-
-@login_required
-def digital_game_delete(request, pk):
-    item = get_object_or_404(DigitalGame, pk=pk)
-    if request.method == 'POST':
-        item.delete()
-        messages.success(request, 'Usunięto grę cyfrową.')
-        return redirect('digital_game_list')
-    return redirect('digital_game_list')
 
 # =======================================================
 # STEAM MASS IMPORT
@@ -1643,4 +894,32 @@ def video_game_bulk_delete(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
 
+# ==========================================
+# KOLEKCJE OBSŁUGIWANE PRZEZ WSPÓLNY MECHANIZM (collection_views.py)
+# ==========================================
+from .collection_views import create_view, delete_view, edit_view, list_view  # noqa: E402
 
+vinyl_list = list_view('vinyl')
+vinyl_create = create_view('vinyl')
+vinyl_edit = edit_view('vinyl')
+vinyl_delete = delete_view('vinyl')
+video_game_list = list_view('videogame')
+video_game_create = create_view('videogame')
+video_game_edit = edit_view('videogame')
+video_game_delete = delete_view('videogame')
+board_game_list = list_view('boardgame')
+board_game_create = create_view('boardgame')
+board_game_edit = edit_view('boardgame')
+board_game_delete = delete_view('boardgame')
+console_list = list_view('console')
+console_create = create_view('console')
+console_update = edit_view('console')
+console_delete = delete_view('console')
+antique_list = list_view('antique')
+antique_create = create_view('antique')
+antique_update = edit_view('antique')
+antique_delete = delete_view('antique')
+digital_game_list = list_view('digital')
+digital_game_create = create_view('digital')
+digital_game_edit = edit_view('digital')
+digital_game_delete = delete_view('digital')

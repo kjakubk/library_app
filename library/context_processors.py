@@ -27,4 +27,16 @@ def navigation(request):
         'active_collection': active['key'] if active else '',
         'nav_total_items': sum(counts.values()),
         'nav_active_loans': active_loans,
+        'nav_wishlist': _wishlist_count(),
     }
+
+
+def _wishlist_count():
+    from django.core.cache import cache
+    count = cache.get('nav_wishlist')
+    if count is None:
+        from .models import WishlistItem
+        count = WishlistItem.objects.filter(acquired_on__isnull=True).count()
+        cache.set('nav_wishlist', count, 60)
+    return count
+

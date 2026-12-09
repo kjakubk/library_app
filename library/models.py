@@ -560,3 +560,62 @@ class Loan(models.Model):
     def is_overdue(self):
         return self.is_active and self.due_on is not None and self.due_on < timezone.localdate()
 
+
+# ==========================================
+# LISTA ŻYCZEŃ (rzeczy do kupienia, z dowolnej kolekcji)
+# ==========================================
+
+class WishlistItem(models.Model):
+    COLLECTION_CHOICES = [
+        ('book', 'Książka'), ('vinyl', 'Płyta winylowa'), ('porcelain', 'Porcelana'), ('videogame', 'Gra wideo'),
+        ('digital', 'Gra cyfrowa'), ('boardgame', 'Gra planszowa'), ('console', 'Konsola / akcesorium'), ('antique', 'Antyk'),
+    ]
+    PRIORITY_CHOICES = [(1, 'Muszę mieć'), (2, 'Chcę'), (3, 'Może kiedyś')]
+
+    collection = models.CharField(max_length=20, choices=COLLECTION_CHOICES, default='book', verbose_name="Kolekcja")
+    title = models.CharField(max_length=255, verbose_name="Tytuł / nazwa")
+    creator = models.CharField(max_length=255, blank=True, default='',
+                               verbose_name="Autor / wykonawca / platforma / wydawca")
+    code = models.CharField(max_length=32, blank=True, default='', verbose_name="ISBN / EAN (opcjonalnie)")
+    target_price = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, verbose_name="Cena docelowa (PLN)")
+    where = models.CharField(max_length=200, blank=True, default='', verbose_name="Gdzie kupić")
+    link = models.URLField(max_length=500, blank=True, default='', verbose_name="Link do oferty")
+    priority = models.PositiveSmallIntegerField(choices=PRIORITY_CHOICES, default=2, verbose_name="Priorytet")
+    notes = models.TextField(blank=True, default='', verbose_name="Notatki")
+    created_at = models.DateTimeField(auto_now_add=True)
+    acquired_on = models.DateField(blank=True, null=True, verbose_name="Kupione")
+
+    class Meta:
+        verbose_name = "Pozycja listy życzeń"
+        verbose_name_plural = "Lista życzeń"
+        ordering = ['acquired_on', 'priority', '-created_at']
+
+    def __str__(self):
+        return self.title
+
+    # Jak przenieść dane do formularza kolekcji po zakupie
+    FORM_FIELDS = {
+        'book': {'title': 'title', 'creator': 'authors', 'code': 'isbn'},
+        'vinyl': {'title': 'title', 'creator': 'artist'},
+        'porcelain': {'title': 'name', 'creator': 'signature'},
+        'videogame': {'title': 'title', 'creator': 'platform'},
+        'digital': {'title': 'title', 'creator': 'platform'},
+        'boardgame': {'title': 'title', 'creator': 'publisher'},
+        'console': {'title': 'name', 'creator': 'manufacturer'},
+        'antique': {'title': 'name', 'creator': 'style'},
+    }
+
+    def form_initial(self):
+        mapping = self.FORM_FIELDS.get(self.collection, {})
+        data = {target: getattr(self, source) for source, target in mapping.items() if getattr(self, source)}
+        data['purchase_date'] = timezone.localdate().isoformat()
+        if self.where:
+            data['purchase_place'] = self.where
+        if self.target_price is not None:
+            data['purchase_price'] = str(self.target_price)
+        return data
+
+    def duplicate_data(self):
+        mapping = self.FORM_FIELDS.get(self.collection, {})
+        return {target: getattr(self, source) for source, target in mapping.items()}
+

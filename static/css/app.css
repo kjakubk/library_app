@@ -645,3 +645,13 @@ img[loading="lazy"].loaded { animation: none; background: none; }
     .stat-strip > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
     .stat-value { font-size: 1.3rem; }
 }
+
+/* Strona główna: zdjęcie dnia */
+.photo-of-day { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden;
+    background: var(--c, var(--surface-2)); box-shadow: var(--shadow-sm); color: #fff; text-decoration: none; }
+.photo-of-day img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.photo-of-day:hover img { transform: scale(1.03); }
+.photo-of-day .pod-caption { position: absolute; inset: auto 0 0 0; padding: 2.5rem 1rem .85rem; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+.photo-of-day .pod-label { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; opacity: .85; }
+.photo-of-day .pod-title { display: block; font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+
