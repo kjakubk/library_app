@@ -179,13 +179,9 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Django 5.1+ nie obsługuje już STATICFILES_STORAGE — konfiguracja przez STORAGES
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    # Nazwy z odciskiem (app.4f3a9c.css) — po aktualizacji przeglądarka zawsze pobiera nowe pliki
+    'staticfiles': {'BACKEND': 'core.storage.StaticStorage'},
 }
-try:
-    import whitenoise  # noqa: F401
-    STORAGES['staticfiles'] = {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'}
-except ImportError:
-    pass
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -286,4 +282,6 @@ if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
     IMMICH_URL = IMMICH_API_KEY = ''
     LOGGING['loggers']['django.request']['handlers'] = ['console']
     SECURE_SSL_REDIRECT = False
+    # Testy (także na serwerze przed collectstatic) nie potrzebują manifestu plików statycznych
+    STORAGES = {**STORAGES, 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
 

@@ -59,9 +59,9 @@
 
     <div class="col-12 col-xl-4">
         {% if photo_of_day %}
-        <a href="{% if photo_of_day.album_id %}{% url 'portfolio_album' photo_of_day.album_id %}{% else %}{% url 'portfolio_gallery' %}{% endif %}#z-{{ photo_of_day.pk }}" class="photo-of-day mb-4" style="--c: {{ photo_of_day.color|default:'#2a2a2a' }}">
-            <img src="{{ photo_of_day|rendition:960 }}" alt="{{ photo_of_day.title|default:'' }}" loading="lazy">
-            <span class="pod-caption">
+        <a href="{% if photo_of_day.album_id %}{% url 'portfolio_album' photo_of_day.album_id %}{% else %}{% url 'portfolio_gallery' %}{% endif %}#z-{{ photo_of_day.pk }}" class="photo-of-day mb-4" style="--c: {{ photo_of_day.color|default:'#2a2a2a' }}; position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 16px;">
+            <img src="{{ photo_of_day|rendition:960 }}" alt="{{ photo_of_day.title|default:'' }}" loading="lazy" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;">
+            <span class="pod-caption" style="position: absolute; inset: auto 0 0 0;">
                 <span class="pod-label">Zdjęcie dnia</span>
                 <span class="pod-title">{{ photo_of_day.title|default:photo_of_day.location|default:"Z portfolio" }}</span>
             </span>
