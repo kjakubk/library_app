@@ -7,8 +7,8 @@ from django.urls import reverse
 
 from .models import Family, Person, TreeSettings
 
-ANCESTOR_DEPTH = 5   # wachlarz: do prapradziadków
-FAMILY_ANCESTORS = 3  # widok rodzinny: rodzice, dziadkowie, pradziadkowie
+ANCESTOR_DEPTH = 40  # przodkowie: „wszystkie pokolenia” (bezpieczny limit); ile pokazać, wybiera przeglądarka
+FAMILY_ANCESTORS = 40
 DESCENDANT_DEPTH = 2  # dzieci i wnuki
 
 
@@ -68,26 +68,50 @@ def node(person, viewer):
     }
 
 
-def _parents_pair(person):
-    """(ojciec, matka) z pierwszej rodziny pochodzenia; przy nieznanej płci: partner1 jako ojciec."""
-    fam = next(iter(person.parent_families), None)
-    if not fam:
-        return None, None
-    a, b = fam.partner1, fam.partner2
-    if (a and a.sex == 'F') or (b and b.sex == 'M'):
-        a, b = b, a
-    return a, b
-
-
 def ancestors(person, depth, viewer):
+    """Zagnieżdżone drzewo przodków (father/mother). Relacje całego drzewa wczytywane są dwoma zapytaniami,
+    osoby jednym — zamiast kilku zapytań na każdego przodka (przy tysiącach osób to robi różnicę)."""
     if person is None:
         return None
-    data = node(person, viewer)
-    if depth > 0 and not viewer.hidden(person):
-        father, mother = _parents_pair(person)
-        data['father'] = ancestors(father, depth - 1, viewer)
-        data['mother'] = ancestors(mother, depth - 1, viewer)
-    return data
+    from .models import ChildLink
+    first_family = {}
+    for child_id, family_id in ChildLink.objects.order_by('pk').values_list('child_id', 'family_id'):
+        first_family.setdefault(child_id, family_id)
+    couples = {fid: (a, b) for fid, a, b in Family.objects.values_list('id', 'partner1_id', 'partner2_id')}
+
+    # 1) zbierz identyfikatory przodków (z ochroną przed pętlami w błędnych danych)
+    wanted, frontier = {person.pk}, [person.pk]
+    for _ in range(depth):
+        nxt = []
+        for pid in frontier:
+            for parent in couples.get(first_family.get(pid), ()):
+                if parent and parent not in wanted:
+                    wanted.add(parent)
+                    nxt.append(parent)
+        if not nxt:
+            break
+        frontier = nxt
+    people = Person.objects.select_related('birth_place').in_bulk(wanted)
+    people[person.pk] = person
+
+    def pair(pid):
+        a, b = (people.get(x) for x in couples.get(first_family.get(pid), (None, None)))
+        if (a and a.sex == 'F') or (b and b.sex == 'M'):
+            a, b = b, a
+        return a, b
+
+    def build(p, level, path):
+        data = node(p, viewer)
+        if level > 0 and not viewer.hidden(p):
+            father, mother = pair(p.pk)
+            for key, parent in (('father', father), ('mother', mother)):
+                if parent is not None and parent.pk not in path:  # pętla w danych — przerwij
+                    data[key] = build(parent, level - 1, path | {parent.pk})
+                else:
+                    data[key] = None
+        return data
+
+    return build(person, depth, frozenset([person.pk]))
 
 
 def descendants(person, depth, viewer):

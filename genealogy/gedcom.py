@@ -84,7 +84,7 @@ def _fix_bytes(text):
 def parse(text: str):
     """Zwraca listę rekordów najwyższego poziomu (Node) z połączonymi CONC/CONT."""
     roots, stack = [], []
-    for line in text.splitlines():
+    for line in re.split(r'\r\n|\r|\n', text):  # nie splitlines(): ten tnie też na \x85, \u2028 itp.
         if not line.strip():
             continue
         m = LINE_RE.match(line)
@@ -271,6 +271,8 @@ def import_gedcom(text, download_photos=False, progress=None):
             result.families += 1
 
     result.places_with_coords = coords[0]
+    # Miejsca, do których nic już nie prowadzi (np. stare, źle zapisane nazwy) — sprzątnij
+    Place.objects.filter(births=None, deaths=None, burials=None, events=None, marriages=None).delete()
 
     # Zdjęcia poza transakcją — pobieranie trwa, a dane osób są już zapisane
     if download_photos:

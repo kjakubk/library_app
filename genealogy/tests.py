@@ -401,3 +401,72 @@ class HomePersonTests(TestCase):
         self.assertEqual(self.client.get(reverse('genealogy_search')).json(), {'results': []})
         self.client.logout()
         self.assertEqual(self.client.get(reverse('genealogy_search'), {'q': 'a'}).status_code, 302)
+
+
+class AllGenerationsTests(TestCase):
+    def make_line(self, n):
+        """Linia prosta: osoba, ojciec, dziadek… n pokoleń w górę (każdy z żoną)."""
+        child = me = Person.objects.create(given_names='Gen0', sex='M')
+        for g in range(1, n + 1):
+            dad = Person.objects.create(given_names=f'Gen{g}', sex='M')
+            mom = Person.objects.create(given_names=f'Mama{g}', sex='F')
+            fam = Family.objects.create(partner1=mom, partner2=dad)  # celowo odwrotnie — kolejność po płci
+            ChildLink.objects.create(family=fam, child=child)
+            child = dad
+        return me
+
+    def test_all_generations_with_few_queries(self):
+        me = self.make_line(12)
+        with self.assertNumQueries(3):
+            data = services.ancestors(me, services.ANCESTOR_DEPTH, services.Viewer.private())
+        depth, n = 0, data
+        while n.get('father'):
+            self.assertEqual(n['mother']['given'], f'Mama{depth + 1}')
+            n, depth = n['father'], depth + 1
+        self.assertEqual(depth, 12)
+        self.assertEqual(n['given'], 'Gen12')
+
+    def test_loop_in_data_does_not_hang(self):
+        a = Person.objects.create(given_names='A', sex='M')
+        b = Person.objects.create(given_names='B', sex='M')
+        f1 = Family.objects.create(partner1=b)
+        ChildLink.objects.create(family=f1, child=a)
+        f2 = Family.objects.create(partner1=a)
+        ChildLink.objects.create(family=f2, child=b)  # błąd w danych: A jest ojcem B i B ojcem A
+        data = services.ancestors(a, services.ANCESTOR_DEPTH, services.Viewer.private())
+        self.assertEqual(data['father']['given'], 'B')
+        self.assertIsNone(data['father']['father'])
+
+    def test_api_sends_everything(self):
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        me = self.make_line(9)
+        data = self.client.get(reverse('genealogy_api', args=[me.pk])).json()
+        n, depth = data['focus'], 0
+        while n.get('father'):
+            n, depth = n['father'], depth + 1
+        self.assertEqual(depth, 9)
+
+    def test_public_stops_at_hidden_person(self):
+        me = self.make_line(4)  # wszyscy „żyją” (brak dat) → w publicznym widoku ukryci
+        data = services.ancestors(me, services.ANCESTOR_DEPTH, services.Viewer.for_token(TreeSettings.get()))
+        self.assertTrue(data['hidden'])
+        self.assertNotIn('father', data)
+
+
+class ImportCleanupTests(TestCase):
+    def test_letter_a_ogonek_is_not_a_line_break(self):
+        raw = '0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Maksymilian /Wąsik/\n0 TRLR\n'.encode('utf-8')
+        gedcom.import_gedcom(gedcom.decode(raw))
+        self.assertEqual(Person.objects.get().surname, 'Wąsik')
+        # tekst zawierający \x85 /   nie jest dzielony na linie
+        nodes = gedcom.parse('0 @I1@ INDI\n1 NOTE a\x85b c\n')
+        self.assertEqual(nodes[0].first('NOTE').value, 'a\x85b c')
+
+    def test_orphan_places_removed_and_truncated_warning(self):
+        Place.objects.create(name='Stare ÅšmieÄ')
+        Person.objects.create(given_names='Gertruda', surname='WÄ')
+        self.client.force_login(User.objects.create_user('jan', password='x'))
+        self.assertContains(self.client.get(reverse('genealogy_tree')), 'Importuj ponownie')
+        gedcom.import_gedcom(SAMPLE)
+        self.assertFalse(Place.objects.filter(name='Stare ÅšmieÄ').exists())
+        self.assertTrue(Place.objects.filter(name__startswith='Słupsk').exists())

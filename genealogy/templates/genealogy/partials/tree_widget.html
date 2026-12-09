@@ -11,6 +11,9 @@
         {% endif %}
         <button type="button" class="btn btn-sm btn-outline-secondary" data-ft-home title="Wróć do osoby startowej" aria-label="Wróć do osoby startowej" {% if not home_id %}hidden{% endif %}><i class="bi bi-house-heart"></i></button>
         {% if sethome_url %}<button type="button" class="btn btn-sm btn-outline-secondary" data-ft-sethome title="Ustaw tę osobę jako startową — drzewo będzie się od niej otwierać"><i class="bi bi-star"></i><span class="d-none d-md-inline ms-1">Osoba startowa</span></button>{% endif %}
+        <select class="form-select form-select-sm ft-gens" data-ft-gens aria-label="Ile pokoleń przodków pokazać" title="Ile pokoleń przodków pokazać">
+            <option value="3">3 pokolenia</option><option value="5">5 pokoleń</option><option value="8">8 pokoleń</option><option value="all">Wszystkie pokolenia</option>
+        </select>
         <div class="ft-seg" role="group" aria-label="Rodzaj widoku">
             <button type="button" data-ft-mode="family" class="{% if mode != 'fan' %}active{% endif %}"><i class="bi bi-diagram-3 me-1"></i>Rodzina</button>
             <button type="button" data-ft-mode="fan" class="{% if mode == 'fan' %}active{% endif %}"><i class="bi bi-pie-chart me-1"></i>Wachlarz</button>
@@ -22,7 +25,7 @@
         <div class="ft-zoom">
             <button type="button" data-ft-zoom="in" aria-label="Przybliż"><i class="bi bi-plus-lg"></i></button>
             <button type="button" data-ft-zoom="out" aria-label="Oddal"><i class="bi bi-dash-lg"></i></button>
-            <button type="button" data-ft-zoom="fit" aria-label="Wyśrodkuj"><i class="bi bi-bullseye"></i></button>
+            <button type="button" data-ft-zoom="fit" aria-label="Całe drzewo / wróć do osoby" title="Całe drzewo / wróć do osoby"><i class="bi bi-arrows-fullscreen"></i></button>
         </div>
         <div class="ft-legend d-none d-sm-flex"><span><i style="background:var(--ft-m)"></i>mężczyzna</span><span><i style="background:var(--ft-f)"></i>kobieta</span><span>klik = przejdź do osoby</span></div>
     </div>
