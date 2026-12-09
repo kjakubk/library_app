@@ -1,0 +1,7 @@
+{% extends 'genealogy/public_base.html' %}
+{% load static %}
+{% block content %}
+    {% url 'genealogy_public_api' token 0 as api_url %}
+    {% include 'genealogy/partials/tree_widget.html' with api_url=api_url add_url='' %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/family-tree.js' %}" defer></script>{% endblock %}

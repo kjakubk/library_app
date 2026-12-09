@@ -1,0 +1,24 @@
+{% extends 'library/base.html' %}
+{% load static %}
+{% block title %}Mapa miejsc · Drzewo{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/gallery.css' %}"><link rel="stylesheet" href="{% static 'css/family-tree.css' %}">{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5">
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Mapa miejsc rodziny</h1>
+            <p class="text-muted small mb-0">Gdzie się rodzili, mieszkali i odchodzili. Kliknij pinezkę, żeby zobaczyć osoby.</p>
+        </div>
+        <a href="{% url 'genealogy_tree' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-diagram-3 me-1"></i>Drzewo</a>
+    </div>
+    {% if points %}
+        <div class="minimap rounded-4 border mb-3" id="photoMap" style="height:min(70vh,640px)" aria-label="Mapa miejsc"{% if map_tile_url %} data-tiles="{{ map_tile_url }}"{% endif %}{% if map_tile_attr %} data-tiles-attr="{{ map_tile_attr }}"{% endif %}></div>
+        {{ points|json_script:"mapPoints" }}
+        <div class="gp-surnames">{% for p in places %}{% if p.n %}<a href="{% url 'genealogy_people' %}?q={{ p.short|urlencode }}">{{ p.name }} <small>{{ p.n }}</small></a>{% endif %}{% endfor %}</div>
+    {% else %}
+        <div class="card bg-body border rounded-4"><div class="card-body text-muted text-center py-5">Brak miejsc ze współrzędnymi. Pliki z MyHeritage zwykle je zawierają — <a href="{% url 'genealogy_import' %}">zaimportuj GEDCOM</a>.</div></div>
+    {% endif %}
+    {% if missing %}<p class="small text-muted mt-3"><i class="bi bi-info-circle me-1"></i>{{ missing }} miejsc nie ma współrzędnych, więc nie ma ich na mapie.</p>{% endif %}
+</div>
+<script src="{% static 'js/minimap.js' %}" defer></script>
+{% endblock %}

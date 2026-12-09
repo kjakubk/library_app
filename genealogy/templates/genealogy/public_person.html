@@ -1,0 +1,9 @@
+{% extends 'genealogy/public_base.html' %}
+{% load static %}
+{% block title %}{{ person.full_name }} · {{ tree_settings.title }}{% endblock %}
+{% block content %}
+<div style="max-width:1200px;margin:0 auto">
+    {% include 'genealogy/partials/profile.html' with editable=False %}
+</div>
+{% endblock %}
+{% block scripts %}{% if map_points %}<script src="{% static 'js/minimap.js' %}" defer></script>{% endif %}{% endblock %}

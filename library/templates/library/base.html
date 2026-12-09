@@ -27,8 +27,9 @@
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {% block extra_head %}{% endblock %}
 </head>
-<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/galeria/' in request.path or '/cv/' in request.path %}acc-gallery{% endif %}">
+<body class="{% if active_collection %}coll-page acc-{{ active_collection }}{% elif '/galeria/' in request.path or '/cv/' in request.path %}acc-gallery{% elif '/drzewo/' in request.path %}acc-family{% endif %}">
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
@@ -74,6 +75,13 @@
         <div class="acc-gallery">
             <a href="{% url 'portfolio_gallery' %}" class="nav-link-app {% if '/galeria/' in request.path %}active{% endif %}"><i class="bi bi-images"></i> Portfolio zdjęć</a>
             <a href="{% url 'cv_view' %}" class="nav-link-app {% if '/cv/' in request.path %}active{% endif %}"><i class="bi bi-person-vcard"></i> Moje CV</a>
+        </div>
+
+        <div class="nav-section">Rodzina</div>
+        <div class="acc-family">
+            <a href="{% url 'genealogy_tree' %}" class="nav-link-app {% if request.path == '/drzewo/' %}active{% endif %}"><i class="bi bi-diagram-3"></i> Drzewo genealogiczne</a>
+            <a href="{% url 'genealogy_people' %}" class="nav-link-app {% if '/drzewo/osob' in request.path %}active{% endif %}"><i class="bi bi-people"></i> Osoby{% if nav_family_count %} <span class="count">{{ nav_family_count }}</span>{% endif %}</a>
+            <a href="{% url 'genealogy_map' %}" class="nav-link-app {% if '/drzewo/mapa/' in request.path %}active{% endif %}"><i class="bi bi-geo-alt"></i> Mapa miejsc</a>
         </div>
 
         <div class="nav-section">System</div>
@@ -166,6 +174,7 @@
             {% endfor %}
             <a href="{% url 'loan_list' %}" class="sheet-tile"><i class="bi bi-person-up"></i>Wypożyczenia<span class="text-muted fw-normal">{{ nav_active_loans }}</span></a>
             <a href="{% url 'wishlist' %}" class="sheet-tile"><i class="bi bi-bag-heart"></i>Lista życzeń<span class="text-muted fw-normal">{{ nav_wishlist }}</span></a>
+            <a href="{% url 'genealogy_tree' %}" class="sheet-tile acc-family"><i class="bi bi-diagram-3"></i>Drzewo rodziny<span class="text-muted fw-normal">{{ nav_family_count }}</span></a>
         </div>
     </div>
 </div>

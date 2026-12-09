@@ -29,6 +29,7 @@ def navigation(request):
         'nav_active_loans': active_loans,
         'nav_wishlist': _wishlist_count(),
         'nav_valuations': _pending_valuations(),
+        'nav_family_count': _family_count(),
     }
 
 
@@ -51,3 +52,12 @@ def _pending_valuations():
         cache.set('nav_valuations', count, 60)
     return count
 
+
+
+def _family_count():
+    count = cache.get('nav_family_count')
+    if count is None:
+        from genealogy.models import Person
+        count = Person.objects.count()
+        cache.set('nav_family_count', count, 60)
+    return count

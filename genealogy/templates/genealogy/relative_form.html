@@ -1,0 +1,33 @@
+{% extends 'library/base.html' %}
+{% block title %}Dodaj {{ relation_label }} · {{ person.full_name }}{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4 py-4 mb-5" style="max-width:860px">
+    <nav class="small mb-2"><a href="{% url 'genealogy_person' person.pk %}" class="text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>{{ person.full_name }}</a></nav>
+    <h1 class="h3 fw-bold mb-3">Dodaj {{ relation_label }}: <span class="text-muted">{{ person.full_name }}</span></h1>
+    <form method="POST" enctype="multipart/form-data" class="card bg-body shadow-sm border rounded-4">
+        <div class="card-body p-3 p-md-4">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            {% if relation == 'dziecko' and families %}
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted mb-1" for="rodzina">Z którego związku?</label>
+                <select name="rodzina" id="rodzina" class="form-select">
+                    {% for f in families %}<option value="{{ f.pk }}" {% if family_choice == f.pk|stringformat:"s" %}selected{% endif %}>związek z: {% if f.partner1_id == person.pk %}{{ f.partner2.full_name|default:"nieznanym partnerem" }}{% else %}{{ f.partner1.full_name|default:"nieznanym partnerem" }}{% endif %}</option>{% endfor %}
+                    <option value="nowa">inny / nieznany drugi rodzic</option>
+                </select>
+            </div>
+            {% endif %}
+            <div class="mb-4 p-3 rounded-3" style="background:var(--paper)">
+                {% include 'genealogy/partials/form_fields.html' with field=form.existing %}
+            </div>
+            <div class="gp-rel-label mb-2">…albo nowa osoba</div>
+            {% include 'genealogy/partials/person_fields.html' %}
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Zapisz</button>
+                <button class="btn btn-outline-primary" name="dalej" value="drzewo"><i class="bi bi-diagram-3 me-1"></i>Zapisz i wróć do drzewa</button>
+                <a href="{% url 'genealogy_person' person.pk %}" class="btn btn-outline-secondary">Anuluj</a>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

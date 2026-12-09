@@ -1,0 +1,32 @@
+<div class="row g-3">
+    {% include 'genealogy/partials/form_fields.html' with field=form.given_names cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.surname cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.birth_surname cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.nickname cls='col-12 col-md-6' %}
+    <div class="col-12">
+        <div class="form-label small fw-bold text-muted mb-1">Płeć</div>
+        <div class="d-flex flex-wrap gap-3">{% for radio in form.sex %}<label class="d-inline-flex align-items-center gap-2 mb-0">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}</div>
+    </div>
+    {% include 'genealogy/partials/form_fields.html' with field=form.birth_date cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.birth_place_name cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.is_living cls='col-12' %}
+    <div class="col-12" data-death-fields>
+        <div class="row g-3">
+            {% include 'genealogy/partials/form_fields.html' with field=form.death_date cls='col-12 col-md-6' %}
+            {% include 'genealogy/partials/form_fields.html' with field=form.death_place_name cls='col-12 col-md-6' %}
+            {% include 'genealogy/partials/form_fields.html' with field=form.burial_place_name cls='col-12 col-md-6' %}
+        </div>
+    </div>
+    {% include 'genealogy/partials/form_fields.html' with field=form.occupation cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.photo cls='col-12 col-md-6' %}
+    {% include 'genealogy/partials/form_fields.html' with field=form.notes %}
+</div>
+<datalist id="placeOptions">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
+<script>
+    (function () {
+        var box = document.getElementById('{{ form.is_living.id_for_label }}'), death = document.querySelector('[data-death-fields]');
+        if (!box || !death) return;
+        function sync() { death.hidden = box.checked; }
+        box.addEventListener('change', sync); sync();
+    })();
+</script>
